@@ -70,14 +70,11 @@ registered() {
     uctl is-active --quiet "$OURS" || return 1
     journalctl --user -u "$OURS" --since "$since" --no-pager -o cat 2>/dev/null \
         | grep -qF "$READY_LINE" || return 1
-    # 额外用 busctl 确认 agent 对象已导出在系统总线上
+    # 额外确认我们的进程在系统总线上有连接 (不做 introspect: 系统总线策略不允许普通用户内省别的连接)
     if command -v busctl >/dev/null; then
-        local pid name
+        local pid
         pid="$(uctl show -p MainPID --value "$OURS")"
-        name="$(busctl --system list --no-legend 2>/dev/null | awk -v p="$pid" '$1 ~ /^:/ && $2 == p {print $1; exit}')"
-        [[ -n "$name" ]] || return 1
-        busctl --system introspect "$name" /org/hx/PolkitAgent 2>/dev/null \
-            | grep -q org.freedesktop.PolicyKit1.AuthenticationAgent || return 1
+        busctl --system list --no-legend 2>/dev/null | awk -v p="$pid" '$1 ~ /^:/ && $2 == p {f=1} END {exit !f}' || return 1
     fi
 }
 
