@@ -1,0 +1,6 @@
+[Unit]
+Description=hx-polkit-agent 故障时恢复 KDE 授权代理
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl --user unmask plasma-polkit-agent.service; systemctl --user start plasma-polkit-agent.service; command -v notify-send >/dev/null && notify-send -a hx-polkit-agent -i dialog-warning "hx-polkit-agent 故障" "已临时恢复 KDE 授权代理。查看: journalctl --user -u hx-polkit-agent; 修好后重新运行 install.sh" || true'

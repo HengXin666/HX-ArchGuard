@@ -1,0 +1,24 @@
+[Unit]
+Description=hx-polkit-agent: 非模态 polkit 授权代理
+Documentation=file://%h/.local/share/hx-polkit-agent/README.md
+PartOf=graphical-session.target
+After=graphical-session.target
+# 同一会话只能注册一个 agent: 和 KDE 的互斥
+Conflicts=plasma-polkit-agent.service
+# 反复崩溃时自动恢复 KDE 的 agent, 免得系统里没有任何授权代理
+OnFailure=hx-polkit-agent-fallback.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/bin/python3 %h/.local/share/hx-polkit-agent/bin/hx-polkit-agent run
+Restart=on-failure
+RestartSec=2
+TimeoutStartSec=10
+SyslogIdentifier=hx-polkit-agent
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=graphical-session.target

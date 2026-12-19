@@ -1,0 +1,163 @@
+# hx-polkit-agent 风险分级规则
+#
+# 命中任意一条 [[rule]] 的请求即为「高风险」:
+#   * 每次都必须手动点击「允许」(可以使用已保存的密码);
+#   * 永远不会被「总是允许」记住, 也不会被自动批准;
+#   * 通知里不出现「总是允许」按钮。
+# 未命中任何规则的请求为「普通」: 点一次允许即可, 可以记住后静默批准。
+#
+# 字段:
+#   id         规则名, 显示在通知里, 也用于 disable
+#   title      中文说明
+#   actions    polkit action id 通配 (fnmatch, 例如 "org.freedesktop.udisks2.format*")
+#   programs   可选, pkexec 的程序名通配 (取 basename)。请求带程序时程序也必须匹配;
+#              请求本身没有程序 (普通 D-Bus 动作) 时只看 actions
+#   paths      可选, "any"(默认) 或 "outside_home":
+#              outside_home 表示命令行里至少有一个路径不在 $HOME 下才算命中
+#              (相对路径、无法判断的路径一律按「家目录之外」处理)
+#   operands_are_paths  可选, true 时把不带 "/" 的普通参数也当作 (相对) 路径
+#   skip_first_operand  可选, true 时第一个非选项参数不是路径 (chmod 的模式、chown 的属主、setcap 的能力)
+#
+# 用户可在 ~/.config/hx-polkit-agent/rules.toml 追加 [[rule]],
+# 或用顶层 disable = ["规则id"] 停用这里的某条规则。
+
+# ---------- 软件包 ----------
+[[rule]]
+id = "pkg-packagekit"
+title = "软件包安装/卸载/升级 (PackageKit)"
+actions = [
+  "org.freedesktop.packagekit.package-install*",
+  "org.freedesktop.packagekit.package-remove",
+  "org.freedesktop.packagekit.system-update",
+  "org.freedesktop.packagekit.system-sources-configure",
+  "org.freedesktop.packagekit.system-trust-signing-key",
+  "org.freedesktop.packagekit.repair-system",
+  "org.freedesktop.packagekit.upgrade-system",
+  "org.freedesktop.packagekit.trigger-offline-update",
+  "org.freedesktop.packagekit.trigger-offline-upgrade",
+]
+
+[[rule]]
+id = "pkg-arch"
+title = "软件包操作 (Arch / pkexec)"
+actions = ["org.archlinux.pkexec*", "org.manjaro.pamac.*", "org.freedesktop.policykit.exec"]
+programs = ["pacman", "pacman-key", "paru", "yay", "pamac", "makepkg", "pkgfile", "archlinux-keyring-wkd-sync"]
+
+# ---------- 磁盘 ----------
+[[rule]]
+id = "disk-udisks"
+title = "磁盘/分区/格式化/加密/挂载系统盘 (udisks2)"
+actions = [
+  "org.freedesktop.udisks2.format*",
+  "org.freedesktop.udisks2.modify-device*",
+  "org.freedesktop.udisks2.modify-system-configuration",
+  "org.freedesktop.udisks2.encrypted-*",
+  "org.freedesktop.udisks2.filesystem-mount-system",
+  "org.freedesktop.udisks2.filesystem-mount-other-seat",
+  "org.freedesktop.udisks2.filesystem-take-ownership",
+  "org.freedesktop.udisks2.filesystem-fstab",
+  "org.freedesktop.udisks2.open-device-system",
+  "org.freedesktop.udisks2.manage-md-raid",
+  "org.freedesktop.udisks2.lvm2.*",
+  "org.freedesktop.udisks2.ata-secure-erase",
+  "org.freedesktop.udisks2.ata-smart-selftest",
+  "org.kde.kpmcore.*",
+]
+
+[[rule]]
+id = "disk-tools"
+title = "pkexec 磁盘工具"
+actions = ["org.freedesktop.policykit.exec", "org.archlinux.pkexec*"]
+programs = ["gparted", "fdisk", "sfdisk", "cfdisk", "gdisk", "sgdisk", "parted", "wipefs", "mkfs*", "mkswap",
+            "cryptsetup", "mount", "umount", "losetup", "blkdiscard", "btrfs", "lvm", "mdadm", "partitionmanager"]
+
+# ---------- 用户 / 组 / 密码 ----------
+[[rule]]
+id = "accounts"
+title = "用户/组/密码管理"
+actions = ["org.freedesktop.accounts.*", "org.freedesktop.home1.*", "org.kde.kcontrol.kcmusers*"]
+
+[[rule]]
+id = "accounts-tools"
+title = "pkexec 用户/密码工具"
+actions = ["org.freedesktop.policykit.exec"]
+programs = ["passwd", "chpasswd", "useradd", "userdel", "usermod", "groupadd", "groupdel", "groupmod",
+            "gpasswd", "chsh", "chfn", "visudo", "vipw", "vigr"]
+
+# ---------- systemd ----------
+[[rule]]
+id = "systemd-unit-files"
+title = "启用/禁用/屏蔽系统服务 (systemd)"
+actions = [
+  "org.freedesktop.systemd1.manage-unit-files",
+  "org.freedesktop.systemd1.set-environment",
+  "org.freedesktop.systemd1.reload-daemon",
+]
+
+[[rule]]
+id = "systemd-tools"
+title = "pkexec systemctl"
+actions = ["org.freedesktop.policykit.exec"]
+programs = ["systemctl"]
+
+# ---------- 固件 ----------
+[[rule]]
+id = "firmware"
+title = "固件更新 (fwupd)"
+actions = ["org.freedesktop.fwupd.*"]
+
+# ---------- 网络 / 引导 ----------
+[[rule]]
+id = "network"
+title = "系统级网络设置"
+actions = [
+  "org.freedesktop.NetworkManager.settings.modify.system",
+  "org.freedesktop.NetworkManager.settings.modify.global-dns",
+  "org.freedesktop.NetworkManager.settings.modify.hostname",
+  "org.freedesktop.NetworkManager.enable-disable-network",
+  "org.freedesktop.NetworkManager.reload",
+  "org.freedesktop.NetworkManager.checkpoint-rollback",
+  "org.freedesktop.resolve1.set-*",
+  "org.freedesktop.network1.*",
+  "org.freedesktop.hostname1.set-*",
+  "org.fedoraproject.FirewallD1.*",
+]
+
+[[rule]]
+id = "bootloader"
+title = "引导加载器 / initramfs"
+actions = [
+  "org.kde.kcontrol.kcmgrub2.*",
+  "org.freedesktop.login1.set-reboot-to-boot-loader-entry",
+  "org.freedesktop.login1.set-reboot-to-firmware-setup",
+  "org.freedesktop.policykit.exec",
+]
+programs = ["grub-install", "grub-mkconfig", "update-grub", "bootctl", "efibootmgr", "mkinitcpio", "dracut",
+            "kernel-install", "grub-customizer", "refind-install"]
+
+# ---------- pkexec: shell / 编辑器 ----------
+[[rule]]
+id = "root-shell-editor"
+title = "以 root 运行 shell / 编辑器"
+actions = ["org.freedesktop.policykit.exec", "org.archlinux.pkexec*"]
+programs = ["sh", "bash", "zsh", "fish", "dash", "ksh", "nu", "su", "sudo", "doas", "env", "python*", "perl",
+            "nano", "vi", "vim", "nvim", "emacs", "kate", "kwrite", "gedit", "gnome-text-editor", "code",
+            "micro", "helix", "hx", "dolphin", "konsole"]
+
+# ---------- pkexec: 文件破坏/权限类, 仅当触及 $HOME 之外 ----------
+[[rule]]
+id = "root-file-ops"
+title = "以 root 修改家目录之外的文件"
+actions = ["org.freedesktop.policykit.exec", "org.archlinux.pkexec*"]
+programs = ["rm", "rmdir", "mv", "cp", "dd", "tee", "truncate", "shred", "ln", "install", "rsync", "chattr", "tar"]
+paths = "outside_home"
+operands_are_paths = true
+
+[[rule]]
+id = "root-perm-ops"
+title = "以 root 修改家目录之外的权限/属主/能力"
+actions = ["org.freedesktop.policykit.exec", "org.archlinux.pkexec*"]
+programs = ["chmod", "chown", "chgrp", "setcap", "setfacl"]
+paths = "outside_home"
+operands_are_paths = true
+skip_first_operand = true

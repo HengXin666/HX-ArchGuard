@@ -1,0 +1,10 @@
+# AGENTS.md
+
+- 每个源文件 ≤ 400 行; 超了就拆模块。
+- 日志里绝不能出现密码、PAM 提示内容或 pkexec 命令行原文 (只记 action id、程序 basename、命令行哈希)。
+- 密码只放在 Secret Service (secret-tool 的 stdin), 不写文件、不进命令行参数。
+- 高风险 (rules.toml 命中) 的请求永远不能被记忆或自动批准; 改动 controller 时先跑相关测试。
+- 核心逻辑 (controller/risk/approvals) 不导入 gi / PySide6; GI 与 Qt 只在 dbus_agent / notify_dbus / system / ui_qt / app。
+- 测试: `python3 -m pytest -q` (容器里没有 polkit typelib, 用 tests/fake_gi.py)。
+- 安装脚本必须保证: 新 agent 确认注册成功之前不 mask KDE agent; 任何失败都回滚。
+- 提交: `git -c user.name=Heng_Xin -c user.email=282000500@qq.com commit --no-verify`

@@ -1,0 +1,17 @@
+{
+  "password": "dryrun",
+  "steps": [
+    {"request": {"action_id": "org.freedesktop.NetworkManager.wifi.scan", "message": "扫描 Wi-Fi"},
+     "do": ["always", "card:wrong", "card:dryrun"]},
+    {"request": {"action_id": "org.freedesktop.NetworkManager.wifi.scan", "message": "扫描 Wi-Fi"},
+     "do": []},
+    {"request": {"action_id": "org.freedesktop.packagekit.package-install", "message": "安装软件包"},
+     "do": ["allow"]},
+    {"request": {"action_id": "org.freedesktop.policykit.exec", "message": "pkexec rm",
+                 "program": "/usr/bin/rm", "command_line": "/usr/bin/rm -rf /etc/demo"},
+     "do": ["wait:301"]},
+    {"request": {"action_id": "org.freedesktop.udisks2.filesystem-mount", "message": "挂载 U 盘",
+                 "identity_uid": 0},
+     "do": ["allow", "card-cancel"]}
+  ]
+}
