@@ -62,7 +62,8 @@ class AuthRequest:
         避免 `pkexec --user a` 与 `--user b` 共用一条记忆。
         """
         if not self.program:
-            return (self.action_id, "", "")
+            # 非 pkexec 动作: 按 action + 发起程序匹配 (同一个程序的同一种请求)
+            return (self.action_id, self.details.get("caller", ""), "")
         return (self.action_id, self.program, cmdline_hash(self.command_line, self.target_user))
 
     def short_id(self) -> str:

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+from .procinfo import enrich
 import os
 
 from .controller import AUTHORIZED, FAILED
@@ -84,7 +85,7 @@ class AgentHandler:
         if method == "BeginAuthentication":
             action_id, message, icon_name, details, cookie, identities = args
             req = AuthRequest(action_id=action_id, message=message, icon_name=icon_name,
-                              cookie=cookie, details=dict(details),
+                              cookie=cookie, details=enrich(dict(details)),
                               identities=parse_identities(identities))
 
             def done(result: str) -> None:
