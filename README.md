@@ -11,6 +11,21 @@ KDE Plasma 6 (Wayland) 上替换 `polkit-kde-authentication-agent-1` 的授权�
 - 需要密码时, 屏幕角落弹一张小卡片: 不模态、不变暗、不全局抓键盘。
 - 终端里的 `sudo` 完全不受影响 (它不走 polkit agent)。
 
+## 会话代理 (hx-archguard-agent, Qt 6 QML)
+
+`agent/` 是取代 Python 版界面与 agent 的 C++20 / Qt 6 QML 会话程序, 组件来自 HX-UI-Qt:
+polkit 请求和主目录守卫在 enforce 模式下拦下的新建都变成屏幕角落的侧边卡片 (Wayland 下用 layer-shell, 不抢焦点),
+托盘列出待处理请求, 管理窗口管理授权记忆, 主目录规则, 最近事件和守卫模式;
+规则文件, 记忆授权和保存的密码与 Python 版共用
+
+```bash
+scripts/agent-install.sh                       # 编译, 测试, 确认注册成功后才替换现有 agent; 失败自动回滚
+~/.local/lib/hx-archguard/agent-uninstall.sh   # 恢复 KDE agent (--to-python 回到 Python 版)
+scripts/agent-shots.sh                         # 演示数据截图 (Xvfb, 隔离的 HOME)
+```
+
+详见 [docs/agent.md](docs/agent.md); 下面「工作方式」以后的内容描述 Python 版 hx-polkit-agent
+
 ## 主目录守卫 (hx-archguard-homed)
 
 `homed/` 是一个 root 系统服务 (C + libbpf BPF LSM + sd-bus): 记录并可拦截任何程序在主目录根 (例如 `/home/hx`) 新建文件或文件夹,

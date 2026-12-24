@@ -1,0 +1,6 @@
+[Unit]
+Description=hx-archguard-agent 故障时恢复 KDE 授权代理
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl --user unmask plasma-polkit-agent.service; systemctl --user start plasma-polkit-agent.service; command -v notify-send >/dev/null && notify-send -a "HX ArchGuard" -i dialog-warning "HX ArchGuard 会话代理故障" "已临时恢复 KDE 授权代理。查看: journalctl --user -u hx-archguard-agent; 修好后重新运行 agent-install.sh" || true'

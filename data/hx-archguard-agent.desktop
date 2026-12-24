@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=HX ArchGuard
+Comment=侧边卡片审批 polkit 授权与主目录新建
+Icon=security-high
+Exec=hx-archguard-agent
+NoDisplay=true
+X-KDE-StartupNotify=false

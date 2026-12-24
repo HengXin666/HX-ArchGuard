@@ -1,0 +1,23 @@
+[Unit]
+Description=HX ArchGuard 会话代理: 侧边卡片审批 polkit 与主目录新建
+Documentation=https://github.com/HengXin666/HX-ArchGuard/blob/main/docs/agent.md
+PartOf=graphical-session.target
+After=graphical-session.target
+# 一个会话只能注册一个 polkit agent
+Conflicts=plasma-polkit-agent.service hx-polkit-agent.service
+# 反复崩溃时恢复 KDE 的 agent, 免得会话里没有任何授权代理
+OnFailure=hx-archguard-agent-fallback.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=%h/.local/lib/hx-archguard/hx-archguard-agent
+Restart=on-failure
+RestartSec=2
+TimeoutStartSec=15
+SyslogIdentifier=hx-archguard-agent
+
+[Install]
+WantedBy=graphical-session.target
