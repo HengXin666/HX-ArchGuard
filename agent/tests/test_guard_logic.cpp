@@ -31,6 +31,8 @@ private slots:
 		QTest::newRow("random") << ".cache-x8Kq2Z" << ".cache-*";
 		QTest::newRow("office") << ".~lock.report.odt#" << ".~lock.*";
 		QTest::newRow("backup") << "notes.txt~" << "notes.txt*";
+		QTest::newRow("pid-and-time") << ".claude.json.tmp.4242.1766123456789" << ".claude.json.*";
+		QTest::newRow("version") << "app-2.0" << "";
 		QTest::newRow("plain-dir") << "Downloads" << "";
 		QTest::newRow("dotfile") << ".bashrc" << "";
 		QTest::newRow("config") << ".config" << "";
