@@ -81,7 +81,9 @@ hx-archguard (命令行) / 之后的侧边卡片界面
 | `RecentEvents(u limit) -> a(tssuussst)` | 最近 limit 条 (内存里最多 2000), 旧的在前; 元素同 Event 信号的参数 | 任何人 |
 | 信号 `Event(t id, s op, s name, u pid, u uid, s exe, s comm, s verdict, t time_usec)` | 每次尝试一条; time_usec 是 Unix 微秒 | |
 
-- 改动类方法走 polkit 动作 `org.hx.archguard.manage`: 活动的本地会话用户直接允许 (allow_active=yes), 其他情况要管理员认证; root 调用不经 polkit.
+- 改动类方法走 polkit 动作 `org.hx.archguard.manage`: 一律要管理员认证, 活动会话里认证一次保留 5 分钟 (allow_active=auth_admin_keep); root 调用不经 polkit.
+  被拦的程序和用户同一会话, 若活动会话直接允许, 它就能自己 `hx-archguard allow` 或 `mode audit` 绕过守卫.
+  会话代理把这个动作按高风险处理 (`rules.toml` 的 `archguard-homed`): 每次都要手动点允许, 不能「总是允许」, 不会静默批准.
 - `exe` 优先取 `/proc/<pid>/exe` (inode 必须一致), 进程已退出时按 inode 在缓存和 `/usr/bin` 等目录里找; 找不到时是 `?<文件名>`.
 - 名字里的非 UTF-8 字节和控制字符显示为 `?`.
 

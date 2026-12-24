@@ -63,7 +63,7 @@ polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `Ca
 - 拒绝: 只关掉卡片, 不加规则
 - 程序路径未知 (守护进程报 `?名字`) 时不能按程序记住, 只能允许一次 (临时规则的程序是 `*`) 或拒绝
 
-10 分钟没处理的主目录卡片自动收起, 事件留在列表里; 改动类方法走 polkit 动作 `org.hx.archguard.manage` (活动会话直接允许); 所有 D-Bus 调用都是异步的, 因为守护进程可能回头找本 agent 做 polkit 认证
+10 分钟没处理的主目录卡片自动收起, 事件留在列表里; 改动类方法走 polkit 动作 `org.hx.archguard.manage` (要管理员认证, 保留 5 分钟; agent 按高风险处理, 卡片上没有「总是允许」); 所有 D-Bus 调用都是异步的, 因为守护进程可能回头找本 agent 做 polkit 认证
 
 管理窗口的「状态与设置」可以切换守卫模式; 切到拦截前有确认; `SetMode` 只改运行中的模式, 重启服务后回到 `homed.conf`
 
