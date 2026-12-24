@@ -76,7 +76,9 @@ foreach(f ${HXAG_QML})
 	get_filename_component(n ${f} NAME)
 	set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
-qt_add_qml_module(hx-archguard-agent URI ArchGuard VERSION 1.0 QML_FILES ${HXAG_QML})
+# IMPORT_PATH lets qmllint and qmlcachegen resolve HxUi from the HX-UI-Qt build tree
+qt_add_qml_module(hx-archguard-agent URI ArchGuard VERSION 1.0 QML_FILES ${HXAG_QML}
+	IMPORT_PATH ${hxuiqt_BINARY_DIR}/qml)
 
 target_link_libraries(hx-archguard-agent PRIVATE hxag_core Qt6::Gui Qt6::Widgets Qt6::DBus Qt6::Qml
 	Qt6::Quick Qt6::QuickControls2 PolkitQt6-1::Agent PolkitQt6-1::Core)

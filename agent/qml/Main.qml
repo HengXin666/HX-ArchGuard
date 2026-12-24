@@ -4,8 +4,8 @@ import HxUi
 
 QtObject {
     id: root
-    property QtObject cardWindow: CardWindow {}
-    property QtObject manageWindow: ManageWindow {}
+    property CardWindow cardWindow: CardWindow {}
+    property ManageWindow manageWindow: ManageWindow {}
 
     // screenshot runner: show one view in one theme
     function prepareShot(shot, theme) {

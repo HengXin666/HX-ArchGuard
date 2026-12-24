@@ -28,7 +28,7 @@ public:
 				if (!endOfLine())
 					return fail(error, QStringLiteral("text after table header"));
 				auto &list = doc.arrays[name];
-				list.append({});
+				list.append(QVariantMap{});
 				table = &list.last();
 				continue;
 			}
