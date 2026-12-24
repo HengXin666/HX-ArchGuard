@@ -139,6 +139,19 @@ void DBusGuardBackend::recentEvents(uint limit, Events cb)
 		 });
 }
 
+void DBusGuardBackend::registerAgent(Done cb)
+{
+	call(QStringLiteral("RegisterAgent"), {}, [cb](const QDBusMessage &, const QString &err) { cb(err); });
+}
+
+void DBusGuardBackend::ackEvent(quint64 id)
+{
+	call(QStringLiteral("AckEvent"), {QVariant::fromValue<qulonglong>(id)}, [](const QDBusMessage &, const QString &err) {
+		if (!err.isEmpty())
+			qCWarning(lcGuard).noquote() << "AckEvent:" << err;
+	});
+}
+
 void DBusGuardBackend::onEvent(const QDBusMessage &msg)
 {
 	const QVariantList a = msg.arguments();

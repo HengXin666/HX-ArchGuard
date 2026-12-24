@@ -21,6 +21,8 @@ public:
 	void addRule(const QString &exe, const QString &pattern, const QString &decision, Added cb) override;
 	void removeRule(const QString &id, Done cb) override;
 	void recentEvents(uint limit, Events cb) override;
+	void registerAgent(Done cb) override;
+	void ackEvent(quint64 id) override;
 
 	void setAvailable(bool up);
 	// an attempt to create `name` in the target directory; returns the verdict it got
@@ -32,6 +34,8 @@ public:
 	QList<GuardRule> rules;
 	QList<HomeEvent> history;
 	QString failNext; // the next change fails with this error
+	int registrations = 0;
+	QList<quint64> acked;
 
 private:
 	bool m_up = true;

@@ -69,6 +69,19 @@ void MockGuardBackend::recentEvents(uint limit, Events cb)
 	cb(history.mid(qMax(0, int(history.size()) - int(limit))), QString());
 }
 
+void MockGuardBackend::registerAgent(Done cb)
+{
+	if (!failNext.isEmpty())
+		return cb(std::exchange(failNext, QString()));
+	registrations += 1;
+	cb(QString());
+}
+
+void MockGuardBackend::ackEvent(quint64 id)
+{
+	acked << id;
+}
+
 QString MockGuardBackend::attempt(const QString &exe, const QString &comm, const QString &op,
 								  const QString &name, quint64 timeUsec)
 {

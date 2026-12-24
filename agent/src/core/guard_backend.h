@@ -27,6 +27,9 @@ public:
 	virtual void addRule(const QString &exe, const QString &pattern, const QString &decision, Added cb) = 0;
 	virtual void removeRule(const QString &id, Done cb) = 0;
 	virtual void recentEvents(uint limit, Events cb) = 0;
+	// enforce blocks only while an agent is registered and answers each denied event in time
+	virtual void registerAgent(Done cb) = 0;
+	virtual void ackEvent(quint64 id) = 0;
 
 signals:
 	void availableChanged(bool available);
