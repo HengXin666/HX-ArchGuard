@@ -18,6 +18,9 @@ struct hg_bpf {
 int hg_bpf_open(struct hg_bpf *b, ring_buffer_sample_fn cb, void *ctx, char *err, int errlen);
 int hg_bpf_set_target(struct hg_bpf *b, uint64_t dev, uint64_t ino, int mode);
 int hg_bpf_sync_rules(struct hg_bpf *b, const struct hg_rules *rs);
+/* Event source for the loop, and draining it into the sample callback */
+int hg_bpf_fd(struct hg_bpf *b);
+void hg_bpf_consume(struct hg_bpf *b);
 /* Detaches every link; the programs stop affecting anything */
 void hg_bpf_close(struct hg_bpf *b);
 

@@ -223,6 +223,9 @@ static void test_config_set_mode(void)
 	CHECK(!strcmp(out, "user = hx\nmode = enforce\n"));
 	CHECK(hg_config_set_mode_text("  mode=off\nmodes = 1\n", "audit", out, sizeof(out)) == 0);
 	CHECK(!strcmp(out, "mode = audit\nmodes = 1\n"));
+	CHECK(hg_config_set_mode_text("mode = audit\nmode = enforce\n", "audit", out, sizeof(out)) ==
+		  0);
+	CHECK(!strcmp(out, "mode = audit\n"));
 	CHECK(hg_config_set_mode_text("user = hx\n", "strict", out, sizeof(out)) < 0);
 	CHECK(hg_config_set_mode_text("user = hx\n", "audit", out, 8) < 0);
 	struct hg_config c;

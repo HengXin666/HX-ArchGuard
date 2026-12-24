@@ -154,3 +154,13 @@ void hg_bpf_close(struct hg_bpf *b)
 	bpf_object__close(b->obj);
 	b->obj = NULL;
 }
+
+int hg_bpf_fd(struct hg_bpf *b)
+{
+	return ring_buffer__epoll_fd(b->rb);
+}
+
+void hg_bpf_consume(struct hg_bpf *b)
+{
+	ring_buffer__consume(b->rb);
+}
