@@ -11,6 +11,21 @@ KDE Plasma 6 (Wayland) 上替换 `polkit-kde-authentication-agent-1` 的授权�
 - 需要密码时, 屏幕角落弹一张小卡片: 不模态、不变暗、不全局抓键盘。
 - 终端里的 `sudo` 完全不受影响 (它不走 polkit agent)。
 
+## 主目录守卫 (hx-archguard-homed)
+
+`homed/` 是一个 root 系统服务 (C + libbpf BPF LSM + sd-bus): 记录并可拦截任何程序在主目录根 (例如 `/home/hx`) 新建文件或文件夹,
+子目录里的东西不受影响; 默认 audit 模式只记录不拦截; 按「程序 + 名字」配置黑白名单后可切到 enforce;
+停止服务即解除全部效果
+
+```bash
+scripts/homed-install.sh                 # 编译, 安装, 以 audit 启动
+hx-archguard events -f                   # 看谁在根目录新建东西
+journalctl -u hx-archguard-homed -f
+sudo systemctl stop hx-archguard-homed   # 紧急解除
+```
+
+D-Bus 接口, 规则格式, 测试与卸载见 [docs/homed.md](docs/homed.md)
+
 ## 工作方式
 
 ```
