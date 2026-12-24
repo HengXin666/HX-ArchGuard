@@ -28,9 +28,9 @@ $(O)/hx-archguard: src/cli.c
 	@mkdir -p $(O)
 	$(CC) $(CFLAGS) $< -o $@ $(shell pkg-config --libs libsystemd)
 
-$(O)/test_homed: tests/test_homed.c $(CORE) $(wildcard src/*.h)
+$(O)/test_homed: tests/test_homed.c $(CORE) $(wildcard src/*.h) ../data/homed-whitelist.json
 	@mkdir -p $(O)
-	$(CC) $(CFLAGS) -fsanitize=address,undefined tests/test_homed.c $(CORE) -o $@
+	$(CC) $(CFLAGS) -DHG_WHITELIST='"$(CURDIR)/../data/homed-whitelist.json"' -fsanitize=address,undefined tests/test_homed.c $(CORE) -o $@
 
 test: $(O)/test_homed
 	$(O)/test_homed

@@ -202,6 +202,21 @@ static void test_config(void)
 	CHECK(hg_config_resolve_target(&c, err, sizeof(err)) == 0 && c.target[0] == '/');
 }
 
+/* The shipped default whitelist loads with its extra note fields and allows the known temp writers
+ */
+static void test_whitelist(void)
+{
+	struct hg_rules rs = {0};
+	char err[256] = "";
+	CHECK(hg_rules_load(&rs, HG_WHITELIST, err, sizeof(err)) == 0);
+	CHECK(rs.n >= 10);
+	hg_rules_refresh(&rs, fake_ident);
+	CHECK(hg_decide(&rs, 7, 7, ".claude.json.tmp.1.2", HG_MODE_ENFORCE) == HG_V_ALLOWED);
+	CHECK(hg_decide(&rs, 7, 7, ".steampid", HG_MODE_ENFORCE) == HG_V_ALLOWED);
+	CHECK(hg_decide(&rs, 7, 7, ".foo", HG_MODE_ENFORCE) == HG_V_DENIED);
+	hg_rules_free(&rs);
+}
+
 static void test_util(void)
 {
 	const char *mi = "22 1 0:21 / /proc rw - proc proc rw\n"
@@ -227,6 +242,7 @@ int main(void)
 	test_json();
 	test_config();
 	test_util();
+	test_whitelist();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }
