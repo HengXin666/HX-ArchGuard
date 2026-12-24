@@ -6,6 +6,7 @@
 - 每一次「在根目录新建条目」的尝试都会被记录: 谁 (程序路径, comm, pid, uid), 做什么, 叫什么名字.
 - 按程序和名字配置黑白名单, 之后可以切到拦截 (enforce) 模式, 名单外的新建直接返回 `EACCES`.
 - 默认是 audit 模式: 只记录, 从不拦截.
+- enforce 只在有会话代理登记并及时应答时才真正拦截, 否则退回只记录; 切换, 回滚和默认白名单见 [homed-enforce.md](homed-enforce.md).
 
 ## 工作方式
 
@@ -53,7 +54,7 @@ hx-archguard (命令行) / 之后的侧边卡片界面
 
 | 路径 | 作用 |
 |---|---|
-| `/etc/hx-archguard/homed.conf` | 配置: `user` (守护谁的主目录, 主目录取自 passwd) 或 `home`, `mode` (off / audit / enforce, 默认 audit), 可选 `rules` |
+| `/etc/hx-archguard/homed.conf` | 配置: `user` (守护谁的主目录, 主目录取自 passwd) 或 `home`, `mode` (off / audit / enforce, 默认 audit), 可选 `rules`, `agent_timeout` (秒, 默认 10), `no_agent` (audit / enforce, 默认 audit) |
 | `/var/lib/hx-archguard/rules.json` | 规则, 由守护进程写入 (先写临时文件再改名) |
 | `/usr/lib/hx-archguard/hx-archguard-homed` | 守护进程 (BPF 对象编译进二进制) |
 | `/usr/local/bin/hx-archguard` | 命令行 |
@@ -62,7 +63,7 @@ hx-archguard (命令行) / 之后的侧边卡片界面
 | `/usr/share/polkit-1/actions/org.hx.archguard.policy` | polkit 动作 `org.hx.archguard.manage` |
 
 `SetMode` 只改运行中的模式, 不写回配置: 重启服务或重启电脑后回到 `homed.conf` 里的模式.
-要长期 enforce, 改 `homed.conf` 的 `mode` 再 `systemctl restart hx-archguard-homed`.
+要长期生效用 `sudo hx-archguard mode <模式> --persist`: 先 `SetMode`, 再改写 `homed.conf` 的 `mode` 行.
 
 `rules.json` 也可以手改, 改完 `systemctl reload hx-archguard-homed` (SIGHUP); 文件写坏时保留当前规则并在 journal 里报错.
 
@@ -79,6 +80,9 @@ hx-archguard (命令行) / 之后的侧边卡片界面
 | `AddRule(s exe, s pattern, s decision) -> s id` | 同一 exe + pattern 已有时更新 decision 并返回原 id | polkit |
 | `RemoveRule(s id)` | | polkit |
 | `RecentEvents(u limit) -> a(tssuussst)` | 最近 limit 条 (内存里最多 2000), 旧的在前; 元素同 Event 信号的参数 | 任何人 |
+| `GetEffectiveMode() -> (s mode, s reason)` | 实际写进 BPF 的模式; 与 GetMode 不同时 reason 说明原因 (`no session agent` / `session agent did not answer`) | 任何人 |
+| `RegisterAgent()` | 登记为会话代理; 断开总线即注销 | 目标目录的属主或 root |
+| `AckEvent(t id)` | 会话代理收到 denied 事件的应答 | 已登记的会话代理 |
 | 信号 `Event(t id, s op, s name, u pid, u uid, s exe, s comm, s verdict, t time_usec)` | 每次尝试一条; time_usec 是 Unix 微秒 | |
 
 - 改动类方法走 polkit 动作 `org.hx.archguard.manage`: 一律要管理员认证, 活动会话里认证一次保留 5 分钟 (allow_active=auth_admin_keep); root 调用不经 polkit.
@@ -90,8 +94,9 @@ hx-archguard (命令行) / 之后的侧边卡片界面
 ## 命令行
 
 ```bash
-hx-archguard mode                  # 当前模式
+hx-archguard mode                  # 当前模式; enforce 被退回时显示 enforce (effective audit: 原因)
 sudo hx-archguard mode audit       # 切模式 (运行期)
+sudo hx-archguard mode audit --persist   # 切模式并写回 homed.conf
 hx-archguard target
 hx-archguard rules
 hx-archguard allow /usr/bin/foo '.foo*'
@@ -100,6 +105,7 @@ hx-archguard deny /usr/bin/bar '*'
 hx-archguard rm <id>
 hx-archguard events -n 100         # 最近事件
 hx-archguard events -f             # 持续跟随
+hx-archguard watch                 # 没有桌面时充当会话代理: 打印并应答 denied 事件
 journalctl -u hx-archguard-homed -f
 ```
 
@@ -112,7 +118,7 @@ journalctl -u hx-archguard-homed -f
 
 ```bash
 sudo systemctl stop hx-archguard-homed       # 立即解除
-sudo hx-archguard mode audit                 # 或者只退回 audit
+sudo hx-archguard mode audit --persist       # 或者退回 audit, 重启后也保持
 ```
 
 ## 安装
@@ -151,11 +157,12 @@ sudo systemctl daemon-reload
 make -C homed test                 # 规则匹配, 规则文件, JSON, 配置解析的单元测试; 不需要 root
 make -C homed                      # 产物在 /tmp/hx-archguard-homed-build (O=... 可改)
 make -C homed format               # clang-format
-scripts/homed-selftest.sh          # 集成测试, 需要 sudo
+scripts/homed-e2e.sh               # 守护进程与会话代理的 D-Bus 约定, BPF 换成 fifo, 私有总线, 不需要 root
+scripts/homed-selftest.sh          # 集成测试, 需要 sudo 和 BPF LSM
 ```
 
 `homed-selftest.sh` 只用 `/tmp/hx-archguard-selftest.*` 下的临时目标目录和一条私有 D-Bus 总线 (不碰系统总线, 不碰真实主目录):
-audit 只记录不拦截; enforce 拦截 mkdir / touch / 重定向 / mkfifo / ln -s / ln / 改名成新名字, 放行改名覆盖, 追加写, 子目录内新建, 目标目录外的操作;
-allow / deny 规则即时生效且写入规则文件; 停止守护进程后一切恢复.
+audit 只记录不拦截; enforce 没有会话代理时只记录, 有 `hx-archguard watch` 登记后拦截 mkdir / touch / 重定向 / mkfifo / ln -s / ln / 改名成新名字, 放行改名覆盖, 追加写, 子目录内新建, 目标目录外的操作;
+allow / deny 规则即时生效且写入规则文件; 不应答的代理超时后退回 audit; `mode audit --persist` 写回配置; 停止守护进程后一切恢复.
 
 BPF 侧不需要 bpftool: `bpf/vmlinux_min.h` 只声明用到的几个内核结构体字段, 由 libbpf 按内核 BTF 做 CO-RE 重定位.

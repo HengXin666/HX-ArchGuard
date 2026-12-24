@@ -48,6 +48,8 @@ polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `Ca
 
 ## 主目录审批
 
+守护进程出现时 (启动或重启) 调用 `RegisterAgent`, 每条 `denied` 事件都回 `AckEvent`; 没有登记的代理或应答超时, 守护进程把 enforce 退回 audit, 见 [homed-enforce.md](homed-enforce.md)
+
 只处理守护进程的 `Event` 信号, 按 verdict 区分:
 
 | verdict | 处理 |
