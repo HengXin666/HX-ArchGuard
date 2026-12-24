@@ -1,6 +1,7 @@
 // The side card stack: sized to its cards, newest at the bottom next to the screen corner
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic as QQC
 import HxUi
 
 Window {
@@ -27,10 +28,14 @@ Window {
         clip: stack.implicitHeight > height
         // new cards arrive at the bottom: keep the newest in view
         onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+        // older cards scrolled out of view at the top: keep the bar showing so the stack reads as scrollable
+        QQC.ScrollBar.vertical: ScrollBar {
+            policy: flick.clip ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AsNeeded
+        }
 
         ColumnLayout {
             id: stack
-            width: flick.width
+            width: flick.width - (flick.clip ? Theme.space3 : 0) // gutter for the scroll bar
             spacing: Theme.space2
             Repeater {
                 model: cards

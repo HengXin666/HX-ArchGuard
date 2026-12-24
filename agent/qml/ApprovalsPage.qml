@@ -33,7 +33,7 @@ Page {
             { key: "action", title: "动作", flex: 2, mono: true },
             { key: "program", title: "程序 / 发起者", flex: 2, mono: true },
             { key: "cmd", title: "命令行#", width: 120, mono: true },
-            { key: "uses", title: "次数", width: 60, align: "right" },
+            { key: "uses", title: "次数", width: 76, align: "right" },
             { key: "lastUsed", title: "上次使用", width: 140 },
             { key: "revoke", icon: "trash-2", tip: "撤销", width: 44 }
         ]
