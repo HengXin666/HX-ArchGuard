@@ -8,7 +8,7 @@ CFLAGS += -std=gnu11 -Wall -Wextra -Wno-unused-parameter -fstack-protector-stron
 LIBS = $(shell pkg-config --libs libbpf libsystemd)
 BPF_CFLAGS = -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -Isrc
 
-CORE = src/util.c src/json.c src/config.c src/rules.c
+CORE = src/util.c src/json.c src/config.c src/rules.c src/failsafe.c
 DAEMON = $(CORE) src/events.c src/bpfctl.c src/bus.c src/main.c
 
 .PHONY: all test clean format install
