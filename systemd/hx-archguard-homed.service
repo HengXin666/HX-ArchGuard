@@ -1,0 +1,29 @@
+[Unit]
+Description=HX ArchGuard home directory guard (BPF LSM)
+Documentation=https://github.com/HengXin666/HX-ArchGuard/blob/main/docs/homed.md
+After=dbus.service polkit.service local-fs.target
+Wants=polkit.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=notify
+BusName=org.hx.ArchGuard1
+ExecStart=/usr/lib/hx-archguard/hx-archguard-homed --config /etc/hx-archguard/homed.conf
+ExecReload=/bin/kill -HUP $MAINPID
+StateDirectory=hx-archguard
+StateDirectoryMode=0755
+ConfigurationDirectory=hx-archguard
+Restart=on-failure
+RestartSec=10
+# Programs are attached only while the process lives; stopping removes all effect
+KillMode=process
+TimeoutStopSec=10
+NoNewPrivileges=yes
+ProtectHome=read-only
+ProtectSystem=full
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_SYS_ADMIN CAP_SYS_RESOURCE CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_MAC_ADMIN
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

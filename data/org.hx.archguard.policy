@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>HX ArchGuard</vendor>
+  <vendor_url>https://github.com/HengXin666/HX-ArchGuard</vendor_url>
+  <action id="org.hx.archguard.manage">
+    <description>Manage the home directory guard</description>
+    <description xml:lang="zh_CN">管理主目录守卫 (模式与黑白名单)</description>
+    <message>Authentication is required to change the home directory guard</message>
+    <message xml:lang="zh_CN">修改主目录守卫需要授权</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+</policyconfig>
