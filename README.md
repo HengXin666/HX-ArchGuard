@@ -39,7 +39,7 @@ journalctl -u hx-archguard-homed -f
 sudo systemctl stop hx-archguard-homed   # 紧急解除
 ```
 
-D-Bus 接口, 规则格式, 测试与卸载见 [docs/homed.md](docs/homed.md)
+D-Bus 接口, 规则格式, 测试与卸载见 [docs/homed.md](docs/homed.md); 切到 enforce, 回滚和默认白名单见 [docs/homed-enforce.md](docs/homed-enforce.md)
 
 ## 工作方式
 

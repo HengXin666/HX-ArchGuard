@@ -31,6 +31,7 @@ HIGH = [
     ("org.freedesktop.systemd1.manage-unit-files", "", ""),
     (PK, "/usr/bin/systemctl", "/usr/bin/systemctl mask sshd"),
     ("org.freedesktop.fwupd.update-internal", "", ""),
+    ("org.hx.archguard.manage", "", ""),
     ("org.freedesktop.NetworkManager.settings.modify.system", "", ""),
     ("org.kde.kcontrol.kcmgrub2.save", "", ""),
     (PK, "/usr/bin/grub-mkconfig", "/usr/bin/grub-mkconfig -o /boot/grub/grub.cfg"),

@@ -19,8 +19,10 @@ PASS=0
 FAIL=0
 DPID=
 BPID=
+APID=
 
 cleanup() {
+	[ -n "$APID" ] && kill "$APID" 2>/dev/null
 	[ -n "$DPID" ] && kill "$DPID" 2>/dev/null && wait "$DPID" 2>/dev/null
 	[ -n "$BPID" ] && kill "$BPID" 2>/dev/null
 	rm -rf "$WORK"
@@ -45,6 +47,24 @@ expect_block() {
 }
 
 cli() { "$CLI" --bus-address "$ADDR" "$@"; }
+
+# agent [--no-ack]: a headless session agent that answers (or ignores) denied events
+agent() {
+	[ -n "$APID" ] && kill "$APID" 2>/dev/null && wait "$APID" 2>/dev/null
+	cli watch "$@" >>"$WORK/agent.log" 2>&1 &
+	APID=$!
+	sleep 0.3
+}
+
+agent_stop() {
+	[ -n "$APID" ] && kill "$APID" 2>/dev/null && wait "$APID" 2>/dev/null
+	APID=
+}
+
+wait_mode() {
+	for _ in $(seq 50); do [ "$(cli mode)" = "$1" ] && return 0; sleep 0.1; done
+	return 1
+}
 
 expect_event() {
 	local desc=$1 re=$2
@@ -74,6 +94,7 @@ cat >"$WORK/homed.conf" <<CONF
 target = $T
 mode = audit
 rules = $WORK/rules.json
+agent_timeout = 1
 CONF
 
 dbus-daemon --config-file="$WORK/bus.conf" --nofork --nopidfile &
@@ -96,8 +117,15 @@ expect_event "audit reports create as would-deny" "would-deny +create +a_file "
 expect_event "audit reports uid of unprivileged user" "mkdir +a_user .*uid=$(id -u "$TUSER")\$"
 expect_event "event carries exe path" "a_dir .*exe=/usr/bin/mkdir "
 
+echo "== enforce without a session agent only records"
+cli mode enforce
+wait_mode "enforce (effective audit: no session agent)" && ok "no agent: effective audit" || bad "no agent: effective audit"
+expect_ok "no agent: mkdir allowed" "$T/n_dir" mkdir "$T/n_dir"
+expect_event "no agent: reported as would-deny" "would-deny +mkdir +n_dir "
+
 echo "== enforce: only new entries in the target root are blocked"
-cli mode enforce && [ "$(cli mode)" = enforce ] && ok "switch to enforce" || bad "switch to enforce"
+agent
+wait_mode enforce && ok "agent registered: enforce" || bad "agent registered: enforce"
 expect_block "mkdir blocked" "$T/b_dir" mkdir "$T/b_dir"
 expect_block "touch (O_CREAT) blocked" "$T/b_file" touch "$T/b_file"
 expect_block "shell redirect create blocked" "$T/b_redir" sh -c "echo x > '$T/b_redir'"
@@ -148,11 +176,30 @@ cli allow '*' 'a/b' >/dev/null 2>&1 && bad "bad pattern rejected" || ok "bad pat
 cli mode bogus >/dev/null 2>&1 && bad "bad mode rejected" || ok "bad mode rejected"
 cli rm "$ID3" >/dev/null
 
+echo "== agent that stops answering"
+agent --no-ack
+wait_mode enforce || bad "silent agent registered"
+expect_block "silent agent: first create blocked" "$T/s_dir" mkdir "$T/s_dir"
+wait_mode "enforce (effective audit: session agent did not answer)" && ok "silent agent: falls back after agent_timeout" ||
+	bad "silent agent: falls back after agent_timeout"
+expect_ok "silent agent: then allowed" "$T/s_dir2" mkdir "$T/s_dir2"
+agent_stop
+wait_mode "enforce (effective audit: no session agent)" && ok "agent gone: effective audit" || bad "agent gone: effective audit"
+agent
+wait_mode enforce && ok "agent back: enforce" || bad "agent back: enforce"
+
+echo "== rollback"
+cli mode audit --persist --config "$WORK/homed.conf" >/dev/null && [ "$(cli mode)" = audit ] &&
+	grep -qx 'mode = audit' "$WORK/homed.conf" && ok "mode audit --persist" || bad "mode audit --persist"
+expect_ok "audit after rollback" "$T/r_dir" mkdir "$T/r_dir"
+
 echo "== off and back"
 cli mode off
 expect_ok "mode off does not block" "$T/off_dir" mkdir "$T/off_dir"
 cli mode enforce
 expect_block "enforce again blocks" "$T/c_dir" mkdir "$T/c_dir"
+
+agent_stop
 
 echo "== stop removes all effect"
 kill "$DPID"

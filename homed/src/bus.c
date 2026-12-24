@@ -242,6 +242,10 @@ static const sd_bus_vtable home_vtable[] = {
 	SD_BUS_METHOD("AddRule", "sss", "s", m_add_rule, SD_BUS_VTABLE_UNPRIVILEGED),
 	SD_BUS_METHOD("RemoveRule", "s", "", m_remove_rule, SD_BUS_VTABLE_UNPRIVILEGED),
 	SD_BUS_METHOD("RecentEvents", "u", "a(tssuussst)", m_recent_events, SD_BUS_VTABLE_UNPRIVILEGED),
+	SD_BUS_METHOD("GetEffectiveMode", "", "ss", hg_bus_get_effective_mode,
+				  SD_BUS_VTABLE_UNPRIVILEGED),
+	SD_BUS_METHOD("RegisterAgent", "", "", hg_bus_register_agent, SD_BUS_VTABLE_UNPRIVILEGED),
+	SD_BUS_METHOD("AckEvent", "t", "", hg_bus_ack_event, SD_BUS_VTABLE_UNPRIVILEGED),
 	SD_BUS_SIGNAL("Event", "tssuussst", 0),
 	SD_BUS_VTABLE_END};
 

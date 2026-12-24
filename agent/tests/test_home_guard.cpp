@@ -131,6 +131,37 @@ private slots:
 		QCOMPARE(g.mode(), QStringLiteral("enforce"));
 	}
 
+	// enforce only blocks while an agent is registered and answers each denial, or the daemon falls back to audit
+	void registersAndAnswersEveryDenial()
+	{
+		MockGuardBackend b;
+		b.mode = "enforce";
+		CardModel cards;
+		HomeGuard g(&b, &cards);
+		QCOMPARE(b.registrations, 1);
+		b.attempt(kFoo, "foo", "mkdir", ".a");
+		b.attempt(kFoo, "foo", "mkdir", ".a"); // folded into the open card, answered all the same
+		g.addRule(kFoo, ".never", "deny");
+		b.attempt(kFoo, "foo", "mkdir", ".never"); // no card: the owner already said no
+		b.attempt(kFoo, "foo", "mkdir", ".a.ok");
+		QCOMPARE(b.acked, (QList<quint64>{1, 2, 3, 4}));
+		b.mode = "audit";
+		b.attempt(kFoo, "foo", "mkdir", ".b"); // would-deny needs no answer
+		QCOMPARE(b.acked.size(), 4);
+		b.setAvailable(false);
+		b.setAvailable(true); // daemon restarted: register again
+		QCOMPARE(b.registrations, 2);
+	}
+
+	void registrationErrorIsReported()
+	{
+		MockGuardBackend b;
+		b.failNext = "unknown method RegisterAgent";
+		CardModel cards;
+		HomeGuard g(&b, &cards);
+		QCOMPARE(g.lastError(), QStringLiteral("unknown method RegisterAgent"));
+	}
+
 	void setModeAndRemoveRule()
 	{
 		MockGuardBackend b;

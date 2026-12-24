@@ -1,5 +1,6 @@
 // Unit tests for rule encoding, verdict model, rules file and config parsing
 #include "config.h"
+#include "failsafe.h"
 #include "json.h"
 #include "rules.h"
 #include "util.h"
@@ -200,6 +201,103 @@ static void test_config(void)
 	CHECK(hg_config_resolve_target(&c, err, sizeof(err)) < 0);
 	CHECK(hg_config_parse(&c, "user = root\n", err, sizeof(err)) == 0);
 	CHECK(hg_config_resolve_target(&c, err, sizeof(err)) == 0 && c.target[0] == '/');
+	hg_config_defaults(&c);
+	CHECK(c.agent_timeout_sec == 10 && c.no_agent == HG_MODE_AUDIT);
+	CHECK(hg_config_parse(&c, "agent_timeout = 3\nno_agent = enforce\n", err, sizeof(err)) == 0);
+	CHECK(c.agent_timeout_sec == 3 && c.no_agent == HG_MODE_ENFORCE);
+	CHECK(hg_config_parse(&c, "agent_timeout = 0\n", err, sizeof(err)) < 0);
+	CHECK(hg_config_parse(&c, "agent_timeout = 9x\n", err, sizeof(err)) < 0);
+	CHECK(hg_config_parse(&c, "no_agent = off\n", err, sizeof(err)) < 0);
+}
+
+/* mode = rewrites keep comments and other keys; a file without mode gets one appended */
+static void test_config_set_mode(void)
+{
+	char out[512];
+	CHECK(hg_config_set_mode_text("# c\nuser = hx\nmode = enforce # x\n", "audit", out,
+								  sizeof(out)) == 0);
+	CHECK(!strcmp(out, "# c\nuser = hx\nmode = audit\n"));
+	CHECK(hg_config_set_mode_text("user = hx\n# mode = enforce\n", "audit", out, sizeof(out)) == 0);
+	CHECK(!strcmp(out, "user = hx\n# mode = enforce\nmode = audit\n"));
+	CHECK(hg_config_set_mode_text("user = hx", "enforce", out, sizeof(out)) == 0);
+	CHECK(!strcmp(out, "user = hx\nmode = enforce\n"));
+	CHECK(hg_config_set_mode_text("  mode=off\nmodes = 1\n", "audit", out, sizeof(out)) == 0);
+	CHECK(!strcmp(out, "mode = audit\nmodes = 1\n"));
+	CHECK(hg_config_set_mode_text("mode = audit\nmode = enforce\n", "audit", out, sizeof(out)) ==
+		  0);
+	CHECK(!strcmp(out, "mode = audit\n"));
+	CHECK(hg_config_set_mode_text("user = hx\n", "strict", out, sizeof(out)) < 0);
+	CHECK(hg_config_set_mode_text("user = hx\n", "audit", out, 8) < 0);
+	struct hg_config c;
+	char err[128];
+	hg_config_defaults(&c);
+	hg_config_set_mode_text("user = hx\nmode = audit\n", "enforce", out, sizeof(out));
+	CHECK(hg_config_parse(&c, out, err, sizeof(err)) == 0 && c.mode == HG_MODE_ENFORCE);
+}
+
+/* Enforce holds only while a session agent is registered and answers denied events in time */
+static void test_failsafe(void)
+{
+	struct hg_failsafe f;
+	const uint64_t s = 1000000;
+	hg_failsafe_init(&f, 10 * s, HG_MODE_AUDIT);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_AUDIT) == HG_MODE_AUDIT);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_OFF) == HG_MODE_OFF);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_AUDIT);
+	CHECK(!strcmp(hg_failsafe_reason(&f, HG_MODE_ENFORCE), "no session agent"));
+
+	hg_failsafe_agents(&f, 1);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_ENFORCE);
+	CHECK(hg_failsafe_reason(&f, HG_MODE_ENFORCE) == NULL);
+
+	hg_failsafe_denied(&f, 7, 100 * s);
+	CHECK(hg_failsafe_next_deadline(&f) == 110 * s);
+	CHECK(hg_failsafe_tick(&f, 109 * s) == 0);
+	hg_failsafe_ack(&f, 7);
+	CHECK(hg_failsafe_next_deadline(&f) == 0);
+	CHECK(hg_failsafe_tick(&f, 200 * s) == 0);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_ENFORCE);
+
+	hg_failsafe_denied(&f, 8, 300 * s);
+	hg_failsafe_denied(&f, 9, 305 * s);
+	CHECK(hg_failsafe_tick(&f, 310 * s) == 1); /* 8 went unanswered */
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_AUDIT);
+	CHECK(!strcmp(hg_failsafe_reason(&f, HG_MODE_ENFORCE), "session agent did not answer"));
+	CHECK(hg_failsafe_next_deadline(&f) == 0);
+	CHECK(hg_failsafe_tick(&f, 400 * s) == 0);
+	hg_failsafe_ack(&f, 9); /* a late answer shows the agent is back */
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_ENFORCE);
+
+	hg_failsafe_denied(&f, 10, 500 * s);
+	hg_failsafe_agents(&f, 0);
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_AUDIT);
+	CHECK(hg_failsafe_next_deadline(&f) == 0);
+	hg_failsafe_agents(&f, 1); /* registering again starts clean */
+	CHECK(hg_failsafe_effective(&f, HG_MODE_ENFORCE) == HG_MODE_ENFORCE);
+
+	for (uint64_t id = 100; id < 100 + 2 * HG_FS_PENDING; id++)
+		hg_failsafe_denied(&f, id, 600 * s + id);
+	CHECK(hg_failsafe_next_deadline(&f) == 610 * s + 100 + HG_FS_PENDING); /* oldest dropped */
+
+	struct hg_failsafe closed;
+	hg_failsafe_init(&closed, 10 * s, HG_MODE_ENFORCE);
+	CHECK(hg_failsafe_effective(&closed, HG_MODE_ENFORCE) == HG_MODE_ENFORCE);
+	CHECK(hg_failsafe_reason(&closed, HG_MODE_ENFORCE) == NULL);
+}
+
+/* The shipped default whitelist loads with its extra note fields and allows the known temp writers
+ */
+static void test_whitelist(void)
+{
+	struct hg_rules rs = {0};
+	char err[256] = "";
+	CHECK(hg_rules_load(&rs, HG_WHITELIST, err, sizeof(err)) == 0);
+	CHECK(rs.n >= 10);
+	hg_rules_refresh(&rs, fake_ident);
+	CHECK(hg_decide(&rs, 7, 7, ".claude.json.tmp.1.2", HG_MODE_ENFORCE) == HG_V_ALLOWED);
+	CHECK(hg_decide(&rs, 7, 7, ".steampid", HG_MODE_ENFORCE) == HG_V_ALLOWED);
+	CHECK(hg_decide(&rs, 7, 7, ".foo", HG_MODE_ENFORCE) == HG_V_DENIED);
+	hg_rules_free(&rs);
 }
 
 static void test_util(void)
@@ -227,6 +325,9 @@ int main(void)
 	test_json();
 	test_config();
 	test_util();
+	test_whitelist();
+	test_config_set_mode();
+	test_failsafe();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }

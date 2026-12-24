@@ -135,6 +135,13 @@ actions = [
 programs = ["grub-install", "grub-mkconfig", "update-grub", "bootctl", "efibootmgr", "mkinitcpio", "dracut",
             "kernel-install", "grub-customizer", "refind-install"]
 
+# ---------- 本项目: 主目录守卫 ----------
+# 被拦的程序和用户同一会话; 记住或静默批准就等于让它自己改规则
+[[rule]]
+id = "archguard-homed"
+title = "修改主目录守卫的模式或黑白名单"
+actions = ["org.hx.archguard.*"]
+
 # ---------- pkexec: shell / 编辑器 ----------
 [[rule]]
 id = "root-shell-editor"

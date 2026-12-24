@@ -13,6 +13,8 @@ void hg_config_defaults(struct hg_config *c)
 {
 	memset(c, 0, sizeof(*c));
 	c->mode = HG_MODE_AUDIT;
+	c->agent_timeout_sec = 10;
+	c->no_agent = HG_MODE_AUDIT;
 	hg_strlcpy(c->rules, HG_DEFAULT_RULES, sizeof(c->rules));
 }
 
@@ -69,6 +71,23 @@ int hg_config_parse(struct hg_config *c, const char *text, char *err, int errlen
 			} else {
 				c->mode = m;
 			}
+		} else if (!strcmp(k, "agent_timeout")) {
+			char *end;
+			long t = strtol(v, &end, 10);
+			if (!*v || *end || t < 1 || t > 300) {
+				snprintf(err, errlen, "line %d: agent_timeout must be 1..300 seconds", lineno);
+				r = -EINVAL;
+			} else {
+				c->agent_timeout_sec = (int)t;
+			}
+		} else if (!strcmp(k, "no_agent")) {
+			int m = hg_mode_parse(v);
+			if (m != HG_MODE_AUDIT && m != HG_MODE_ENFORCE) {
+				snprintf(err, errlen, "line %d: no_agent must be audit or enforce", lineno);
+				r = -EINVAL;
+			} else {
+				c->no_agent = m;
+			}
 		} else {
 			snprintf(err, errlen, "line %d: unknown key %s", lineno, k);
 			r = -EINVAL;
@@ -78,6 +97,51 @@ int hg_config_parse(struct hg_config *c, const char *text, char *err, int errlen
 	}
 	free(copy);
 	return r;
+}
+
+static int is_mode_line(const char *line, size_t len)
+{
+	size_t i = 0;
+	while (i < len && (line[i] == ' ' || line[i] == '\t'))
+		i++;
+	if (len - i < 4 || strncmp(line + i, "mode", 4))
+		return 0;
+	i += 4;
+	while (i < len && (line[i] == ' ' || line[i] == '\t'))
+		i++;
+	return i < len && line[i] == '=';
+}
+
+int hg_config_set_mode_text(const char *text, const char *mode, char *out, size_t outlen)
+{
+	size_t used = 0;
+	int done = 0;
+	if (hg_mode_parse(mode) < 0)
+		return -EINVAL;
+	out[0] = 0;
+	for (const char *p = text; *p;) {
+		const char *nl = strchr(p, '\n');
+		size_t len = nl ? (size_t)(nl - p) : strlen(p);
+		int w = 0;
+		if (done && is_mode_line(p, len)) {
+			/* later mode lines would win when parsed */
+		} else if (is_mode_line(p, len)) {
+			w = snprintf(out + used, outlen - used, "mode = %s\n", mode);
+			done = 1;
+		} else {
+			w = snprintf(out + used, outlen - used, "%.*s\n", (int)len, p);
+		}
+		if (w < 0 || (size_t)w >= outlen - used)
+			return -ENOSPC;
+		used += w;
+		p += len + (nl ? 1 : 0);
+	}
+	if (!done) {
+		int w = snprintf(out + used, outlen - used, "mode = %s\n", mode);
+		if (w < 0 || (size_t)w >= outlen - used)
+			return -ENOSPC;
+	}
+	return 0;
 }
 
 int hg_config_load(struct hg_config *c, const char *path, char *err, int errlen)

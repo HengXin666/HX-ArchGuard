@@ -16,7 +16,7 @@ HomeGuard::HomeGuard(GuardBackend *backend, CardModel *cards, QObject *parent)
 	connect(m_backend, &GuardBackend::event, this, &HomeGuard::handleEvent);
 	connect(m_cards, &CardModel::changed, this, &HomeGuard::pendingChanged);
 	if (m_backend->available())
-		refresh();
+		onAvailable(true);
 }
 
 QVariantList HomeGuard::rules() const
@@ -60,6 +60,7 @@ void HomeGuard::setError(const QString &e)
 void HomeGuard::onAvailable(bool up)
 {
 	if (up) {
+		m_backend->registerAgent([this](const QString &err) { setError(err); });
 		refresh();
 		return;
 	}
@@ -150,6 +151,7 @@ void HomeGuard::handleEvent(const HomeEvent &e)
 	}
 	if (e.verdict != QLatin1String("denied"))
 		return; // audit mode: listed only
+	m_backend->ackEvent(e.id); // the daemon falls back to audit when denials go unanswered
 	const GuardRule *rule = decidingRule(m_rules, e.exe, e.name);
 	if (rule && rule->decision == QLatin1String("deny"))
 		return; // the owner already said no

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "rules": [
+    {"id": "wl-zhistory", "exe": "/usr/bin/zsh", "pattern": ".zhistory.*", "decision": "allow",
+     "note": "zsh history lock (.LOCK symlink) and rewrite (.new); seen in audit"},
+    {"id": "wl-zshhist", "exe": "/usr/bin/zsh", "pattern": ".zsh_history.*", "decision": "allow",
+     "note": "zsh history lock and rewrite for the default HISTFILE name"},
+    {"id": "wl-zcompdump", "exe": "/usr/bin/zsh", "pattern": ".zcompdump*", "decision": "allow",
+     "note": "compinit dump, zcompile .zwc and framework variants (.zcompdump-host-ver)"},
+    {"id": "wl-bashhist", "exe": "/usr/bin/bash", "pattern": ".bash_history-*", "decision": "allow",
+     "note": "bash 5 writes HISTFILE-<pid>.tmp and renames it"},
+    {"id": "wl-gitconfig", "exe": "/usr/bin/git", "pattern": ".gitconfig.lock", "decision": "allow",
+     "note": "git config --global takes ~/.gitconfig.lock then renames it"},
+    {"id": "wl-gitcred", "exe": "/usr/bin/git", "pattern": ".git-credentials.lock", "decision": "allow",
+     "note": "git credential-store lock"},
+    {"id": "wl-gtkrc2", "exe": "*", "pattern": ".gtkrc-2.0*", "decision": "allow",
+     "note": "KDE kde-gtk-config (kded) saves ~/.gtkrc-2.0 through a temp name; writer path differs by Plasma version"},
+    {"id": "wl-claudejson", "exe": "*", "pattern": ".claude.json*", "decision": "allow",
+     "note": "Claude Code saves ~/.claude.json through .claude.json.tmp.* and keeps .backup; versioned binary under $HOME"},
+    {"id": "wl-steampid", "exe": "*", "pattern": ".steampid", "decision": "allow",
+     "note": "Steam recreates this symlink on every start; client binary lives under $HOME"},
+    {"id": "wl-steampath", "exe": "*", "pattern": ".steampath", "decision": "allow",
+     "note": "Steam recreates this symlink on every start"},
+    {"id": "wl-viminfo", "exe": "/usr/bin/vim", "pattern": ".viminf*", "decision": "allow",
+     "note": "vim writes .viminfz.tmp then renames it to .viminfo"},
+    {"id": "wl-lesshst", "exe": "/usr/bin/less", "pattern": ".lesshst*", "decision": "allow",
+     "note": "less writes .lesshst.tmp then renames it when no XDG state dir is used"},
+    {"id": "wl-xauth", "exe": "/usr/bin/xauth", "pattern": ".Xauthority*", "decision": "allow",
+     "note": "xauth lock files .Xauthority-c / -l on X11 sessions"}
+  ]
+}

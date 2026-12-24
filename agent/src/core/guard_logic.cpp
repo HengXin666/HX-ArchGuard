@@ -61,9 +61,12 @@ const QRegularExpression &tempWord()
 	return re;
 }
 
-// a token of 6+ characters mixing digits with letters, or all hex / digits: mkstemp and pid suffixes
+// 3+ digits (pid, timestamp), or 6+ characters mixing digits with letters or all hex: mkstemp suffixes
 bool randomToken(const QString &t)
 {
+	static const QRegularExpression digits(QStringLiteral("^[0-9]{3,}$"));
+	if (digits.match(t).hasMatch())
+		return true;
 	if (t.size() < 6)
 		return false;
 	static const QRegularExpression alnum(QStringLiteral("^[A-Za-z0-9]+$"));

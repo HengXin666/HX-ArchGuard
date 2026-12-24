@@ -25,6 +25,8 @@ public:
 	void addRule(const QString &exe, const QString &pattern, const QString &decision, Added cb) override;
 	void removeRule(const QString &id, Done cb) override;
 	void recentEvents(uint limit, Events cb) override;
+	void registerAgent(Done cb) override;
+	void ackEvent(quint64 id) override;
 
 private Q_SLOTS:
 	void onEvent(const QDBusMessage &msg);
