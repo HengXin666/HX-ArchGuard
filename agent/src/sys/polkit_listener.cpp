@@ -90,6 +90,9 @@ PolkitListener::PolkitListener(QObject *parent) : PolkitQt1::Agent::Listener(par
 
 bool PolkitListener::registerForSession(const QString &sessionId, QString *error)
 {
+	QString tapError;
+	if (!m_cancelTap.install(kAgentObjectPath, &tapError))
+		qCWarning(lcAgent).noquote() << "cannot watch polkit cancellations:" << tapError;
 	PolkitQt1::UnixSessionSubject subject(sessionId);
 	if (registerListener(subject, kAgentObjectPath))
 		return true;
@@ -133,8 +136,13 @@ bool PolkitListener::initiateAuthenticationFinish()
 
 void PolkitListener::cancelAuthentication()
 {
-	// polkit-qt does not say which request; end the ones whose processes are gone
-	if (m_ctl)
+	// runs inside polkitd's CancelAuthentication(cookie) call, which the tap has already seen
+	if (!m_ctl)
+		return;
+	const QStringList cookies = m_cancelTap.take();
+	for (const QString &cookie : cookies)
+		m_ctl->cancel(cookie);
+	if (cookies.isEmpty()) // no tap: end the requests whose processes are gone, or the only one
 		m_ctl->cancelUnknown([](const AuthRequest &r) { return requestProcessesAlive(r.details); });
 }
 

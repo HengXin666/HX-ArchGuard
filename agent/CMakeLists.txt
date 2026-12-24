@@ -63,6 +63,7 @@ qt_add_executable(hx-archguard-agent
 	src/app/screenshot.cpp src/app/screenshot.h
 	src/app/mock_feed.cpp src/app/mock_feed.h
 	src/sys/polkit_listener.cpp src/sys/polkit_listener.h
+	src/sys/cancel_tap.cpp src/sys/cancel_tap.h
 	src/sys/session_lookup.cpp src/sys/session_lookup.h
 	src/sys/dbus_guard.cpp src/sys/dbus_guard.h
 	src/sys/notice.cpp src/sys/notice.h
@@ -83,7 +84,7 @@ qt_add_qml_module(hx-archguard-agent URI ArchGuard VERSION 1.0 QML_FILES ${HXAG_
 	IMPORT_PATH ${hxuiqt_BINARY_DIR}/qml)
 
 target_link_libraries(hx-archguard-agent PRIVATE hxag_core Qt6::Gui Qt6::Widgets Qt6::DBus Qt6::Qml
-	Qt6::Quick Qt6::QuickControls2 PolkitQt6-1::Agent PolkitQt6-1::Core)
+	Qt6::Quick Qt6::QuickControls2 PolkitQt6-1::Agent PolkitQt6-1::Core PkgConfig::GIO)
 if(LayerShellQt_FOUND)
 	target_link_libraries(hx-archguard-agent PRIVATE LayerShellQt::Interface)
 	target_compile_definitions(hx-archguard-agent PRIVATE HXAG_LAYER_SHELL=1)

@@ -44,7 +44,7 @@ hx-archguard-homed ──system D-Bus org.hx.ArchGuard1.Home──▶ DBusGuardB
 - 关闭卡片不等于拒绝: 请求仍在托盘和管理窗口的「待处理」里, 可以重新显示卡片
 - 日志 (`journalctl --user -u hx-archguard-agent`) 只有 action id, 程序 basename 和命令行哈希, 从不含密码, PAM 提示或命令行原文
 
-polkit-qt6 的 `cancelAuthentication()` 不带 cookie; 收到取消时, 结束发起进程 (`polkit.subject-pid` / `polkit.caller-pid`) 已经退出的请求; 只有一个待处理请求时就结束它; 分不清时什么都不做, 交给 5 分钟超时
+polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `CancelAuthentication(cookie)` 带着: `sys/cancel_tap` 在 polkit-agent-1 共用的系统总线连接上挂一个 GDBus filter, 在 GLib 分发这次调用之前记下 cookie, 于是同时有多个待处理请求时也只结束被取消的那个。filter 没装上时退回旧办法: 结束发起进程 (`polkit.subject-pid` / `polkit.caller-pid`) 已经退出的请求; 只有一个待处理请求时就结束它; 分不清时交给 5 分钟超时
 
 ## 主目录审批
 

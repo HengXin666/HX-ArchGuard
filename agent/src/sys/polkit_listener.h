@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/controller.h"
+#include "sys/cancel_tap.h"
 
 #include <polkitqt1-agent-listener.h>
 
@@ -30,6 +31,7 @@ public Q_SLOTS:
 
 private:
 	Controller *m_ctl = nullptr;
+	CancelTap m_cancelTap;
 };
 
 // sessions through polkit-agent-helper-1
