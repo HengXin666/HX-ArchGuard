@@ -1,0 +1,181 @@
+#include "core/island_feed.h"
+
+#include "core/controller_types.h"
+
+#include <QDateTime>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+
+namespace ag {
+namespace {
+
+const QString kPolkit = QStringLiteral("polkit");
+const QString kPassword = QStringLiteral("password");
+const QString kHome = QStringLiteral("home");
+const QString kOpen = QStringLiteral("open");
+const QString kIslandExe = QStringLiteral("hx-island");
+
+QJsonObject action(const QString &id, const QString &label, const QString &icon, const QString &style)
+{
+	return {{QStringLiteral("id"), id},
+			{QStringLiteral("label"), label},
+			{QStringLiteral("icon"), icon},
+			{QStringLiteral("style"), style}};
+}
+
+// "pacman · 需要授权才能运行 …": basename of the command's first word, then polkit's message
+QString polkitSubtitle(const QVariantMap &info)
+{
+	const QString message = info.value(QStringLiteral("message")).toString();
+	const QString command = info.value(QStringLiteral("command")).toString();
+	const QString program = QFileInfo(command.section(u' ', 0, 0)).fileName();
+	if (program.isEmpty())
+		return message;
+	return message.isEmpty() ? program : program + QStringLiteral(" · ") + message;
+}
+
+QString localId(int cid)
+{
+	return QStringLiteral("c%1").arg(cid);
+}
+
+int cidOf(const QString &localId)
+{
+	if (!localId.startsWith(u'c'))
+		return 0;
+	bool ok = false;
+	const int cid = localId.mid(1).toInt(&ok);
+	return ok && cid > 0 ? cid : 0;
+}
+
+} // namespace
+
+QString islandCallerRefusal(const IslandCaller &c, qint64 myUid)
+{
+	if (myUid < 0 || c.uid != myUid)
+		return QStringLiteral("another uid");
+	if (c.sender.isEmpty() || c.islandOwner.isEmpty() || c.sender != c.islandOwner)
+		return QStringLiteral("not the owner of org.hx.Island1");
+	QString exe = c.exe;
+	if (exe.endsWith(QLatin1String(" (deleted)"))) // the binary was upgraded under the running island
+		exe.chop(10);
+	if (QFileInfo(exe).fileName() != kIslandExe)
+		return QStringLiteral("not the hx-island executable");
+	return {};
+}
+
+bool IslandFeed::allowFromIsland(const QString &kind, const QVariantMap &info)
+{
+	if (kind == kHome)
+		return true; // 允许一次: a temporary rule; a change the daemon guards comes back as a
+					 // polkit request
+	return kind == kPolkit && !info.value(QStringLiteral("high")).toBool() &&
+		   info.value(QStringLiteral("ownIdentity")).toBool();
+}
+
+QJsonObject IslandFeed::cardFor(int cid, const QString &kind, const QVariantMap &info, qint64 updatedAt)
+{
+	if (kind != kPolkit && kind != kPassword && kind != kHome)
+		return {};
+	const bool high = info.value(QStringLiteral("high")).toBool();
+	QJsonObject c{{QStringLiteral("id"), localId(cid)},
+				  {QStringLiteral("kind"), QStringLiteral("approval")},
+				  {QStringLiteral("active"), true},
+				  {QStringLiteral("urgency"), high ? 3 : 2},
+				  {QStringLiteral("updatedAt"), updatedAt}};
+	QJsonArray actions{action(kDeny, QStringLiteral("拒绝"), QStringLiteral("x"), QStringLiteral("danger"))};
+	if (kind == kHome) {
+		c.insert(QStringLiteral("title"), QStringLiteral("写入主目录根"));
+		c.insert(QStringLiteral("subtitle"), info.value(QStringLiteral("sentence")).toString());
+		c.insert(QStringLiteral("value"), info.value(QStringLiteral("exe")).toString());
+		c.insert(QStringLiteral("icon"), QStringLiteral("folder-plus"));
+		actions << action(kAllow, QStringLiteral("允许一次"), QStringLiteral("check"), QStringLiteral("primary"));
+		actions << action(kOpen, QStringLiteral("打开"), QStringLiteral("external-link"), QStringLiteral("plain"));
+	} else if (kind == kPassword) {
+		c.insert(QStringLiteral("title"), info.value(QStringLiteral("title")).toString());
+		const QString sub = polkitSubtitle(info);
+		c.insert(QStringLiteral("subtitle"), sub.isEmpty() ? QStringLiteral("在 ArchGuard 里输入密码")
+														   : QStringLiteral("在 ArchGuard 里输入密码 · ") + sub);
+		c.insert(QStringLiteral("icon"), QStringLiteral("lock"));
+		actions << action(kOpen, QStringLiteral("输入密码"), QStringLiteral("external-link"),
+						  QStringLiteral("primary"));
+	} else {
+		c.insert(QStringLiteral("title"), info.value(QStringLiteral("title")).toString());
+		c.insert(QStringLiteral("subtitle"), polkitSubtitle(info));
+		c.insert(QStringLiteral("value"), info.value(QStringLiteral("command")).toString());
+		c.insert(QStringLiteral("icon"), QStringLiteral("shield"));
+		if (allowFromIsland(kind, info)) {
+			actions << action(kAllow, QStringLiteral("允许"), QStringLiteral("check"), QStringLiteral("primary"));
+			actions << action(kOpen, QStringLiteral("打开"), QStringLiteral("external-link"), QStringLiteral("plain"));
+		} else {
+			actions << action(kOpen, QStringLiteral("去 ArchGuard 授权"), QStringLiteral("external-link"),
+							  QStringLiteral("primary"));
+		}
+	}
+	c.insert(QStringLiteral("actions"), actions);
+	return c;
+}
+
+IslandFeed::IslandFeed(CardModel *cards, QObject *parent) : QObject(parent), m_cards(cards)
+{
+	connect(m_cards, &CardModel::changed, this, &IslandFeed::rebuild);
+	rebuild();
+}
+
+void IslandFeed::rebuild()
+{
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	QHash<int, qint64> since;
+	QJsonArray out;
+	for (int row = 0; row < m_cards->rowCount(); ++row) {
+		const QModelIndex i = m_cards->index(row);
+		const int cid = i.data(CardModel::CidRole).toInt();
+		const qint64 at = m_since.value(cid, now);
+		const QJsonObject c =
+			cardFor(cid, i.data(CardModel::KindRole).toString(), i.data(CardModel::InfoRole).toMap(), at);
+		if (c.isEmpty())
+			continue;
+		since.insert(cid, at);
+		out << c;
+	}
+	m_since = since;
+	const QByteArray json = QJsonDocument(out).toJson(QJsonDocument::Compact);
+	if (json == m_json)
+		return;
+	m_json = json;
+	emit changed();
+}
+
+IslandFeed::Outcome IslandFeed::activate(const QString &localId, const QString &actionId)
+{
+	const int cid = cidOf(localId);
+	if (!cid || !m_cards->contains(cid))
+		return Outcome::Ignored;
+	const QString kind = m_cards->kind(cid);
+	if (kind != kPolkit && kind != kPassword && kind != kHome)
+		return Outcome::Ignored;
+	if (actionId == kOpen) {
+		m_cards->reshow(cid);
+		return Outcome::Opened;
+	}
+	if (actionId == kDeny) {
+		m_cards->act(cid, kDeny);
+		return Outcome::Done;
+	}
+	if (actionId != kAllow)
+		return Outcome::Ignored;
+	// decided on the card as it is now, not as the island last saw it
+	if (!allowFromIsland(kind, m_cards->info(cid))) {
+		m_cards->reshow(cid);
+		return Outcome::Opened;
+	}
+	m_cards->act(cid, kind == kHome ? QStringLiteral("once") : kAllow);
+	if (m_cards->contains(cid) && m_cards->kind(cid) == kPassword) {
+		m_cards->reshow(cid); // no saved password: ArchGuard's own card asks for it
+		return Outcome::Opened;
+	}
+	return Outcome::Done;
+}
+
+} // namespace ag

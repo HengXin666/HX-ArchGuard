@@ -3,10 +3,12 @@
 #include "app/mock_feed.h"
 #include "app/screenshot.h"
 #include "core/fakes.h"
+#include "core/island_feed.h"
 #include "core/log.h"
 #include "core/mock_guard.h"
 #include "core/secret_store.h"
 #include "sys/dbus_guard.h"
+#include "sys/island_provider.h"
 #include "sys/notice.h"
 #include "sys/polkit_listener.h"
 #include "sys/session_lookup.h"
@@ -17,6 +19,7 @@
 #include <QDir>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <unistd.h>
@@ -97,6 +100,8 @@ int AgentApp::start()
 	if (!loadQml())
 		return 4;
 
+	if (!so.screenshot)
+		startIsland();
 	if (!so.screenshot && QSystemTrayIcon::isSystemTrayAvailable())
 		m_tray = std::make_unique<Tray>(m_state, m_polkit, m_guard, &m_cards);
 
@@ -117,6 +122,16 @@ int AgentApp::start()
 						 QStringLiteral("系统授权改为侧边卡片审批; 主目录守卫: %1").arg(mode));
 	}
 	return rc;
+}
+
+// HX-Island cards for the pending side cards; [island] enabled=false in hx-archguard-agent.conf turns it off
+void AgentApp::startIsland()
+{
+	if (!QSettings().value(QStringLiteral("island/enabled"), true).toBool())
+		return;
+	m_islandFeed = new IslandFeed(&m_cards, this);
+	m_island = new IslandProvider(m_islandFeed, qint64(::getuid()), this);
+	m_island->start();
 }
 
 QQmlApplicationEngine &AgentApp::engine()

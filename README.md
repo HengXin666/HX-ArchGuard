@@ -24,7 +24,16 @@ scripts/agent-install.sh                       # 编译, 测试, 确认注册成
 scripts/agent-shots.sh                         # 演示数据截图 (Xvfb, 隔离的 HOME)
 ```
 
-详见 [docs/agent.md](docs/agent.md); 下面「工作方式」以后的内容描述 Python 版 hx-polkit-agent
+详见 [docs/agent.md](docs/agent.md)
+
+### 灵动岛 (HX-Island)
+
+agent 默认在会话总线上提供 `org.hx.Island1.Provider.archguard`: 每个待处理请求在 HX-Island 上也有一张审批卡片 (岛自动展开, 高风险请求在每块屏打断), 点 允许 / 拒绝 等于点侧边卡片上的同名按钮, 走同一条代码路径。
+高风险请求, 只能用别的身份认证的请求和正在等密码的请求, 岛上只有「拒绝」和回到 ArchGuard 卡片的按钮, 岛永远不能批准它们, 也没有「总是允许」; 密码只在 ArchGuard 自己的卡片里输入。
+只接受本用户, 持有 `org.hx.Island1` 且可执行文件是 `hx-island` 的调用方。
+关掉: `~/.config/hx-archguard/hx-archguard-agent.conf` 写 `[island]` 和 `enabled=false`。设计与安全取舍见 [docs/island.md](docs/island.md)
+
+下面「工作方式」以后的内容描述 Python 版 hx-polkit-agent
 
 ## 主目录守卫 (hx-archguard-homed)
 
