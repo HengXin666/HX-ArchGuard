@@ -24,7 +24,7 @@ hx-archguard-homed ──system D-Bus org.hx.ArchGuard1.Home──▶ DBusGuardB
 | 目录 | 内容 |
 |---|---|
 | `agent/src/core` | 不依赖界面的逻辑: 风险规则, 授权记忆, Controller, 卡片模型, 主目录守卫逻辑, 测试用的假对象 |
-| `agent/src/sys` | polkit-qt6 listener 与会话, logind 会话查找, 守卫的 D-Bus 客户端, sd_notify 与每日通知 |
+| `agent/src/sys` | polkit-qt6 listener 与会话, logind 会话查找, 守卫的 D-Bus 客户端, 灵动岛 provider, sd_notify 与每日通知 |
 | `agent/src/ui` | 托盘, 卡片窗口 (layer-shell), 给 QML 的 AppState |
 | `agent/src/app` | main, 组装, 演示数据, 截图 |
 | `agent/qml` | 卡片与管理窗口 |
@@ -68,6 +68,10 @@ polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `Ca
 10 分钟没处理的主目录卡片自动收起, 事件留在列表里; 改动类方法走 polkit 动作 `org.hx.archguard.manage` (要管理员认证, 保留 5 分钟; agent 按高风险处理, 卡片上没有「总是允许」); 所有 D-Bus 调用都是异步的, 因为守护进程可能回头找本 agent 做 polkit 认证
 
 管理窗口的「状态与设置」可以切换守卫模式; 切到拦截前有确认; `SetMode` 只改运行中的模式, 重启服务后回到 `homed.conf`
+
+## 灵动岛
+
+待处理的侧边卡片同时出现在 HX-Island 上 (会话总线 `org.hx.Island1.Provider.archguard`, 默认开, `[island] enabled=false` 关掉); 岛上的允许 / 拒绝调用的就是侧边卡片按钮的 `CardModel::act`, 高风险, 别的身份和等密码的请求在岛上只能拒绝或打开 ArchGuard 的卡片。见 [island.md](island.md)
 
 ## 界面
 
@@ -121,7 +125,7 @@ hx-archguard-agent --theme light       # system | dark | light
 
 ```bash
 cmake -S agent -B /tmp/hxag-build -G Ninja && cmake --build /tmp/hxag-build -j8
-ctest --test-dir /tmp/hxag-build --output-on-failure     # risk, approvals, controller, procinfo, guard, cards
+ctest --test-dir /tmp/hxag-build --output-on-failure     # risk, approvals, controller, procinfo, guard, cards, island
 python3 -m pytest -q tests/test_agent_scripts.py         # 安装 / 卸载脚本的切换顺序与回滚
 scripts/agent-shots.sh /tmp/hxag-shots                   # Xvfb 截图, 隔离的 HOME 与 XDG 目录
 ```
