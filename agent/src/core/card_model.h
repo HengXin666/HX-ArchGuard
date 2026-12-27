@@ -1,4 +1,6 @@
-// The side cards: one row per card, stable while it lives so a typed password survives updates
+// The side cards: one row per card, stable while it lives so a typed password survives updates.
+// hidden: closed by the user (the request stays in the tray); parked: HX-Island shows it, so the floating stack
+// leaves it out (set by ui/card_notices from the notice host)
 #pragma once
 
 #include <QAbstractListModel>
@@ -12,7 +14,7 @@ class CardModel : public QAbstractListModel {
 	Q_PROPERTY(int count READ count NOTIFY changed)
 	Q_PROPERTY(int visibleCount READ visibleCount NOTIFY changed)
 public:
-	enum Role { CidRole = Qt::UserRole + 1, KindRole, InfoRole, HiddenRole };
+	enum Role { CidRole = Qt::UserRole + 1, KindRole, InfoRole, HiddenRole, ParkedRole };
 	// action: what the card's button asked for; dismiss means the card was closed, not denied
 	using Handler = std::function<void(int cid, const QString &action, const QVariant &arg)>;
 
@@ -24,11 +26,13 @@ public:
 	int add(const QString &kind, const QVariantMap &info, Handler handler);
 	void update(int cid, const QString &kind, const QVariantMap &info);
 	void setHidden(int cid, bool hidden);
+	void setParked(int cid, bool parked);
 	void remove(int cid);
 	bool contains(int cid) const;
 	QString kind(int cid) const;
 	QVariantMap info(int cid) const;
 	bool isHidden(int cid) const;
+	bool isParked(int cid) const;
 	int count() const
 	{
 		return int(m_cards.size());
@@ -43,6 +47,8 @@ public:
 signals:
 	void changed();
 	void cardAdded(int cid);
+	// someone asked to see this card (tray, island "open", a password prompt): bring it up even if parked
+	void reshowRequested(int cid);
 
 private:
 	struct Card {
@@ -51,6 +57,7 @@ private:
 		QVariantMap info;
 		bool hidden = false;
 		Handler handler;
+		bool parked = false;
 	};
 	int rowOf(int cid) const;
 

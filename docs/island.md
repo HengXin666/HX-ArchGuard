@@ -19,7 +19,28 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 
 请求在任何地方结束 (侧边卡片, 托盘, 管理窗口, 超时, polkit 取消) 时侧边卡片被移除, 岛上的卡片随之消失
 
-## 安全
+## 交接: 浮动卡片与岛 (谁显示卡片)
+
+岛在跑时, 卡片先交给岛 (岛的审批卡片自动展开成审批界面, 每块屏顶部都有); ArchGuard 自己的浮动卡片只在岛不在, 没及时确认, 或需要 ArchGuard 自己输入时出现。放置, 堆叠和交接都来自 HX-UI-Qt 的 `NoticeHost` (≥ 0.6.0), ArchGuard 只实现交接的一端 (`sys/island_handoff`) 和把卡片映射成通知的胶水 (`ui/card_notices`)
+
+握手 (不需要改现有契约):
+
+1. 在场: 会话总线上 `org.hx.Island1` 有所有者 (`QDBusServiceWatcher` 跟踪 `NameOwnerChanged`), 且本 provider 已注册。不在场时卡片立刻浮动, 不等
+2. 新卡片 → `CardModel` 变化 → `IslandFeed` 重算 → `Changed()` → 岛按契约异步读 `Cards()`
+3. 确认: 通过调用方检查的 `Cards()` 读到了这张卡片的本地 id (`c<卡片号>`) = 岛已拿到它, 卡片「停在岛上」(`CardModel` 的 `parked`), 浮动窗口不出现。岛如果在 `org.hx.Island1.Features()` 里列出 `presented` (提议的契约补充, 见下), 改为只认 `Provider.Presented` 报告的「正在显示」
+4. 300 ms (`NoticeHost.handoffTimeout`) 内没确认: 浮动卡片出现在当前屏右上角; 之后才到的确认不再收起它 (不让卡片从指针下消失)
+5. 岛退出或崩溃 (`org.hx.Island1` 失去所有者): 停在岛上的卡片全部立刻浮动
+6. 岛上点「打开」/「去 ArchGuard 授权」/「输入密码」, 托盘或管理窗口要求显示, 或 PAM 开始要密码 (卡片变成 password, 可能在点击之后很久才来): 浮动卡片也显示出来 (岛上的那张保留到请求结束); 只有密码卡片会拿键盘焦点
+7. 结束: 无论在岛上还是浮动卡片上回答, 都只走 `CardModel::act` → `Controller::onAction`; 请求结束时卡片被移除, 通知被撤回, 岛在下一次读 `Cards()` 时去掉它。控制器对已结束的请求和正在认证的第二次允许都忽略, `IslandFeed::activate` 对已不存在的卡片返回 Ignored: 两边同时点只生效一次 (`test_island_feed` 的 `bothSurfacesResolveOnce`, `test_card_notices`)
+
+为什么不把浮动卡片贴在岛下面: 岛的位置和大小不在契约里 (岛自己决定 pill / 展开的几何), 贴着它要么复制岛的布局常量, 要么扩契约传几何, 而且两个表面并排显示同一个请求只会让人困惑; 岛展开的审批界面已经在每块屏顶部居中, 浮动卡片在右上角不会与它重叠
+
+`[island] handoff=false` 让卡片始终浮动 (岛上照样有卡片); `[cards] corner=top-right|top-left|bottom-right|bottom-left`
+
+### 提议的契约补充 (HX-Island docs/contract.md, 可选, 向后兼容)
+
+读 `Cards()` 只说明岛拿到了卡片, 不保证正在显示 (例如被别的打断卡片挡着)。提议: 岛的 `org.hx.Island1` 接口加 `Features() -> as` (含 `"presented"`), provider 接口加可选方法 `Presented(s cardIdsJson)`: 岛每次真正显示的本地 id 集合变化时调用。agent 已实现两者 (`IslandProvider::Presented`, 同样做调用方检查; 岛没有 `Features` 时退回「读 Cards() 即确认」)。补丁见交付里的 `island-contract.diff`
+
 
 - `allow` 只调用 `CardModel::act(卡片号, "allow")` (主目录卡片是 `"once"`), 和侧边卡片上「允许」按钮在 QML 里的调用完全相同, 之后走同一个 `PolkitCards::onCard` → `Controller::onAction`: 风险分级, 身份, 保存的密码, PAM 都不变
 - 岛上没有「总是允许」: 岛不能新增授权记忆, 也不能新增「总是允许」的主目录规则

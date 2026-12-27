@@ -48,13 +48,12 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Widgets DBus Qml Quick QuickControl
 find_package(PolkitQt6-1 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
-find_package(LayerShellQt QUIET)
 
 # HX-UI-Qt is the only component source; local checkout: -DFETCHCONTENT_SOURCE_DIR_HXUIQT=/path/to/HX-UI-Qt
 include(FetchContent)
 FetchContent_Declare(HxUiQt
 	GIT_REPOSITORY https://github.com/HengXin666/HX-UI-Qt.git
-	GIT_TAG        v0.3.4
+	GIT_TAG        v0.6.0
 	GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -69,8 +68,9 @@ qt_add_executable(hx-archguard-agent
 	src/sys/dbus_guard.cpp src/sys/dbus_guard.h
 	src/sys/notice.cpp src/sys/notice.h
 	src/sys/island_provider.cpp src/sys/island_provider.h
+	src/sys/island_handoff.cpp src/sys/island_handoff.h
 	src/ui/tray.cpp src/ui/tray.h
-	src/ui/side_window.cpp src/ui/side_window.h
+	src/ui/card_notices.cpp src/ui/card_notices.h
 	src/ui/app_state.cpp src/ui/app_state.h
 )
 target_compile_options(hx-archguard-agent PRIVATE -Wall -Wextra)
@@ -87,14 +87,18 @@ qt_add_qml_module(hx-archguard-agent URI ArchGuard VERSION 1.0 QML_FILES ${HXAG_
 
 target_link_libraries(hx-archguard-agent PRIVATE hxag_core Qt6::Gui Qt6::Widgets Qt6::DBus Qt6::Qml
 	Qt6::Quick Qt6::QuickControls2 PolkitQt6-1::Agent PolkitQt6-1::Core PkgConfig::GIO)
-if(LayerShellQt_FOUND)
-	target_link_libraries(hx-archguard-agent PRIVATE LayerShellQt::Interface)
-	target_compile_definitions(hx-archguard-agent PRIVATE HXAG_LAYER_SHELL=1)
-endif()
+# layer-shell (when layer-shell-qt is installed) comes with HxUi's NoticeHost
 target_compile_definitions(hx-archguard-agent PRIVATE HXAG_VERSION="${PROJECT_VERSION}")
 hxui_link(hx-archguard-agent)
+# the mascot app icon, built in so the window icon works before (or without) the themed one being installed
+qt_add_resources(hx-archguard-agent hxag_icon PREFIX /hx-archguard BASE ${CMAKE_CURRENT_SOURCE_DIR}/../data
+	FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hx-archguard.png)
 
 install(TARGETS hx-archguard-agent RUNTIME DESTINATION .)
+# the themed copy for desktop files (Icon=hx-archguard) and Wayland window icons; scripts/agent-install.sh puts it
+# in ~/.local/share/icons, a packager sets HXAG_ICON_DIR (absolute, e.g. /usr/share/icons/hicolor/256x256/apps)
+set(HXAG_ICON_DIR "share/icons/hicolor/256x256/apps" CACHE PATH "where install puts the hx-archguard.png app icon")
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../data/hx-archguard.png DESTINATION ${HXAG_ICON_DIR})
 endif()
 
 option(HXAG_TESTS "build unit tests (ctest)" ON)
@@ -116,5 +120,11 @@ if(HXAG_TESTS)
 		add_executable(test_dbus_guard tests/test_dbus_guard.cpp src/sys/dbus_guard.cpp src/sys/dbus_guard.h)
 		target_link_libraries(test_dbus_guard PRIVATE hxag_core Qt6::Test Qt6::DBus)
 		add_test(NAME dbus_guard COMMAND test_dbus_guard)
+		# the cards through HX-UI-Qt's NoticeHost and the island handoff (handoff inputs driven directly, no bus)
+		add_executable(test_card_notices tests/test_card_notices.cpp src/ui/card_notices.cpp src/ui/card_notices.h
+			src/sys/island_handoff.cpp src/sys/island_handoff.h src/sys/island_provider.cpp src/sys/island_provider.h)
+		target_link_libraries(test_card_notices PRIVATE hxag_core Qt6::Test Qt6::DBus Qt6::Gui HxUi)
+		add_test(NAME card_notices COMMAND test_card_notices)
+		set_tests_properties(card_notices PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
 	endif()
 endif()

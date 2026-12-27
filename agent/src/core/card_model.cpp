@@ -17,13 +17,14 @@ QVariant CardModel::data(const QModelIndex &index, int role) const
 	case KindRole: return c.kind;
 	case InfoRole: return c.info;
 	case HiddenRole: return c.hidden;
+	case ParkedRole: return c.parked;
 	default: return {};
 	}
 }
 
 QHash<int, QByteArray> CardModel::roleNames() const
 {
-	return {{CidRole, "cid"}, {KindRole, "kind"}, {InfoRole, "info"}, {HiddenRole, "hidden"}};
+	return {{CidRole, "cid"}, {KindRole, "kind"}, {InfoRole, "info"}, {HiddenRole, "hidden"}, {ParkedRole, "parked"}};
 }
 
 int CardModel::rowOf(int cid) const
@@ -66,6 +67,16 @@ void CardModel::setHidden(int cid, bool hidden)
 	emit changed();
 }
 
+void CardModel::setParked(int cid, bool parked)
+{
+	const int row = rowOf(cid);
+	if (row < 0 || m_cards.at(row).parked == parked)
+		return;
+	m_cards[row].parked = parked;
+	emit dataChanged(index(row), index(row), {ParkedRole});
+	emit changed();
+}
+
 void CardModel::remove(int cid)
 {
 	const int row = rowOf(cid);
@@ -100,11 +111,17 @@ bool CardModel::isHidden(int cid) const
 	return row >= 0 && m_cards.at(row).hidden;
 }
 
+bool CardModel::isParked(int cid) const
+{
+	const int row = rowOf(cid);
+	return row >= 0 && m_cards.at(row).parked;
+}
+
 int CardModel::visibleCount() const
 {
 	int n = 0;
 	for (const Card &c : m_cards)
-		n += c.hidden ? 0 : 1;
+		n += c.hidden || c.parked ? 0 : 1;
 	return n;
 }
 
@@ -126,17 +143,20 @@ void CardModel::dismiss(int cid)
 
 void CardModel::reshow(int cid)
 {
+	if (!contains(cid))
+		return;
 	setHidden(cid, false);
+	emit reshowRequested(cid);
 }
 
 void CardModel::reshowAll()
 {
 	QList<int> hidden;
 	for (const Card &c : std::as_const(m_cards))
-		if (c.hidden)
+		if (c.hidden || c.parked)
 			hidden << c.cid;
 	for (int cid : hidden)
-		setHidden(cid, false);
+		reshow(cid);
 }
 
 } // namespace ag

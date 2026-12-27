@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/avatar.png" width="200" alt="HX ArchGuard 看板娘"></p>
+
 # hx-polkit-agent
 
 KDE Plasma 6 (Wayland) 上替换 `polkit-kde-authentication-agent-1` 的授权代理。
@@ -152,9 +154,8 @@ hx-polkit-agent check
 
 ## 已知限制
 
-- **Wayland 下卡片位置由 KWin 决定**: 普通 Wayland 窗口不能自己定位, 代码里的「右下角」只在 X11 生效。
-  卡片仍然是小窗口、不模态、不变暗。想固定位置可以在 KWin 窗口规则里给窗口类
-  `hx-polkit-agent` 设置位置。
+- **Wayland 下没有 layer-shell-qt 时卡片位置由合成器决定**: 普通 Wayland 窗口不能自己定位, 「当前屏右上角」
+  只在有 layer-shell (KWin, wlroots 系) 或 X11 时生效。卡片仍然是小窗口、不模态、不变暗。
 - 通知按钮的样式由 Plasma 决定; 「总是允许」在高风险请求上不出现。
 - 静默批准仍要经过 PAM: 需要已保存的密码; 如果 PAM 配置了指纹等其他方式, 会退回卡片。
 - 保存密码意味着: 能以你身份运行代码的程序, 在 KWallet 解锁时也能读到它。这是「只输入一次」的代价。

@@ -63,6 +63,7 @@ mkdir -p "$UNIT_DIR" "$HOME/.local/share/applications"
 sed "s#^ExecStart=.*#ExecStart=$PREFIX/hx-archguard-agent#" "$SRC/systemd/$OURS" >"$UNIT_DIR/$OURS"
 install -m644 "$SRC/systemd/$FALLBACK" "$UNIT_DIR/"
 install -m644 "$SRC/data/hx-archguard-agent.desktop" "$HOME/.local/share/applications/"
+install -Dm644 "$SRC/data/hx-archguard.png" "$HOME/.local/share/icons/hicolor/256x256/apps/hx-archguard.png"
 uctl daemon-reload
 
 # ---------- 3. 切换 ----------

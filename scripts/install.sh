@@ -44,6 +44,7 @@ chmod +x "$DEST/bin/hx-polkit-agent"
 # 让 Plasma 通知能找到应用名/图标 (通知里的 desktop-entry hint)
 mkdir -p "$HOME/.local/share/applications"
 install -m644 "$SRC/data/hx-polkit-agent.desktop" "$HOME/.local/share/applications/"
+install -Dm644 "$SRC/data/hx-archguard.png" "$HOME/.local/share/icons/hicolor/256x256/apps/hx-archguard.png"
 
 mkdir -p "$UNIT_DIR"
 install -m644 "$SRC/systemd/$OURS" "$SRC/systemd/$FALLBACK" "$UNIT_DIR/"

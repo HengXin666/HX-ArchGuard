@@ -136,6 +136,42 @@ private slots:
 		QVERIFY(env.approvals.list().isEmpty()); // the island never remembers
 	}
 
+	// the same request answered on both surfaces: exactly one decision, one PAM session, both cards gone
+	void bothSurfacesResolveOnce()
+	{
+		Env env(dir(), QStringLiteral("pw"));
+		env.begin(makeReq(kWifi, {}, {}, kUid, "a"));
+		const QString id = env.cards().first().toObject().value("id").toString();
+		const int cid = id.mid(1).toInt();
+		env.model.act(cid, "allow"); // the floating card first
+		QCOMPARE(env.results.value("a"), kAuthorized);
+		QCOMPARE(env.feed.activate(id, "deny"), IslandFeed::Outcome::Ignored); // the island's late click
+		QCOMPARE(env.feed.activate(id, "allow"), IslandFeed::Outcome::Ignored);
+		QCOMPARE(env.results.size(), 1);
+		QCOMPARE(int(env.sessions.created.size()), 1);
+		QVERIFY(!env.model.contains(cid));
+		QCOMPARE(env.cards().size(), 0);
+
+		env.begin(makeReq(kWifi, {}, {}, kUid, "b"));
+		const QString id2 = env.cards().first().toObject().value("id").toString();
+		QCOMPARE(env.feed.activate(id2, "deny"), IslandFeed::Outcome::Done); // the island first
+		env.model.act(id2.mid(1).toInt(), "allow");							  // the card's late click
+		QCOMPARE(env.results.value("b"), kDenied);
+		QCOMPARE(int(env.sessions.created.size()), 1); // no second session
+		QCOMPARE(env.cards().size(), 0);
+	}
+
+	void idsFollowTheJson()
+	{
+		CardModel model;
+		IslandFeed feed(&model);
+		const int a = model.add("polkit", {{"title", "t"}}, {});
+		model.add("info", {{"title", "i"}}, {}); // not on the island
+		QCOMPARE(feed.ids(), QStringList{IslandFeed::localIdOf(a)});
+		model.remove(a);
+		QVERIFY(feed.ids().isEmpty());
+	}
+
 	void allowWithoutPasswordOnlyRaisesArchGuard()
 	{
 		Env env(dir(), std::nullopt);

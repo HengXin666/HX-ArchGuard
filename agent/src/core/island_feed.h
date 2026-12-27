@@ -36,6 +36,12 @@ public:
 	{
 		return m_json;
 	}
+	// the local ids (c<cid>) in cardsJson(), for the notice handoff: a verified Cards() read hands these to the island
+	QStringList ids() const
+	{
+		return m_ids;
+	}
+	static QString localIdOf(int cid);
 	// allow approves only what the side card's own 允许 would approve without a password typed here
 	// and that is not high risk; everything else only brings ArchGuard's card up
 	Outcome activate(const QString &localId, const QString &actionId);
@@ -54,6 +60,7 @@ private:
 	CardModel *m_cards;
 	QHash<int, qint64> m_since; // cid -> first seen, the card's updatedAt
 	QByteArray m_json = "[]";
+	QStringList m_ids;
 };
 
 } // namespace ag

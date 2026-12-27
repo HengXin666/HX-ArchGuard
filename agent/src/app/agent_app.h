@@ -13,13 +13,18 @@
 #include <memory>
 
 class QQuickWindow;
+namespace hxui {
+class NoticeHost;
+}
 
 namespace ag {
 
 class AppState;
 class FakeSessions;
 class GuardBackend;
+class CardNotices;
 class IslandFeed;
+class IslandHandoff;
 class IslandProvider;
 class PolkitListener;
 class Tray;
@@ -63,6 +68,9 @@ private:
 	AppState *m_state = nullptr;
 	IslandFeed *m_islandFeed = nullptr;
 	IslandProvider *m_island = nullptr;
+	IslandHandoff *m_handoff = nullptr;
+	hxui::NoticeHost *m_notices = nullptr;
+	CardNotices *m_cardNotices = nullptr;
 	std::unique_ptr<Controller> m_ctl;
 	std::unique_ptr<PolkitListener> m_listener;
 	std::unique_ptr<Tray> m_tray;
