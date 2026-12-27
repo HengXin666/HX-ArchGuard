@@ -15,6 +15,7 @@ QVariantMap requestInfo(const RequestView &v)
 			{QStringLiteral("riskTitle"), v.riskTitle},
 			{QStringLiteral("riskReason"), v.riskReason},
 			{QStringLiteral("high"), v.high},
+			{QStringLiteral("ownIdentity"), v.ownIdentity},
 			{QStringLiteral("canAlways"), v.actions.contains(kAlways)}};
 }
 

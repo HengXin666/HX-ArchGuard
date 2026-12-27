@@ -235,6 +235,7 @@ void Controller::showCard(Pending &p)
 	v.identity = p.ident ? p.ident->label() : QString();
 	v.icon = p.req.iconName;
 	v.high = p.risk.high;
+	v.ownIdentity = isSelf(p.ident);
 	v.riskTitle = p.risk.title;
 	v.riskReason = p.risk.reasons.value(0);
 	v.actions = {kAllow, kDeny};

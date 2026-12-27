@@ -19,6 +19,8 @@ namespace ag {
 class AppState;
 class FakeSessions;
 class GuardBackend;
+class IslandFeed;
+class IslandProvider;
 class PolkitListener;
 class Tray;
 
@@ -43,6 +45,7 @@ public:
 
 private:
 	bool loadQml();
+	void startIsland();
 	int startPolkit();
 	QQuickWindow *window(const char *property) const;
 	QQmlApplicationEngine &engine();
@@ -58,6 +61,8 @@ private:
 	GuardBackend *m_backend = nullptr;
 	HomeGuard *m_guard = nullptr;
 	AppState *m_state = nullptr;
+	IslandFeed *m_islandFeed = nullptr;
+	IslandProvider *m_island = nullptr;
 	std::unique_ptr<Controller> m_ctl;
 	std::unique_ptr<PolkitListener> m_listener;
 	std::unique_ptr<Tray> m_tray;

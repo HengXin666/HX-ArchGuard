@@ -27,6 +27,7 @@ inline const QString kCancelled = QStringLiteral("cancelled");
 struct RequestView {
 	QString id, title, message, command, action, identity, icon, riskTitle, riskReason;
 	bool high = false;
+	bool ownIdentity = false; // the user's own password authenticates it (a saved one may be used)
 	QStringList actions; // allow, deny[, always]
 };
 

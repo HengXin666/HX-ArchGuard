@@ -30,6 +30,7 @@ add_library(hxag_core STATIC
 	src/core/secret_store.cpp src/core/secret_store.h
 	src/core/card_model.cpp src/core/card_model.h
 	src/core/polkit_cards.cpp src/core/polkit_cards.h
+	src/core/island_feed.cpp src/core/island_feed.h
 	src/core/guard_logic.cpp src/core/guard_logic.h
 	src/core/guard_backend.h
 	src/core/home_guard.cpp src/core/home_guard.h
@@ -67,6 +68,7 @@ qt_add_executable(hx-archguard-agent
 	src/sys/session_lookup.cpp src/sys/session_lookup.h
 	src/sys/dbus_guard.cpp src/sys/dbus_guard.h
 	src/sys/notice.cpp src/sys/notice.h
+	src/sys/island_provider.cpp src/sys/island_provider.h
 	src/ui/tray.cpp src/ui/tray.h
 	src/ui/side_window.cpp src/ui/side_window.h
 	src/ui/app_state.cpp src/ui/app_state.h
@@ -99,7 +101,7 @@ option(HXAG_TESTS "build unit tests (ctest)" ON)
 if(HXAG_TESTS)
 	find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
 	enable_testing()
-	foreach(t risk approvals controller procinfo guard_logic home_guard card_model)
+	foreach(t risk approvals controller procinfo guard_logic home_guard card_model island_feed)
 		add_executable(test_${t} tests/test_${t}.cpp)
 		target_link_libraries(test_${t} PRIVATE hxag_core Qt6::Test)
 		add_test(NAME ${t} COMMAND test_${t})
