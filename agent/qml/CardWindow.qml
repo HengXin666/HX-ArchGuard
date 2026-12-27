@@ -1,4 +1,6 @@
-// The side card stack: sized to its cards, newest at the bottom next to the screen corner
+// The side card stack: sized to its cards. HX-UI-Qt's NoticeHost (`notices`) places it in the top-right corner of the
+// screen the user works on, below the panel, and shows it while a card is not parked on HX-Island. The oldest card
+// keeps the corner and newer ones join below, so nothing moves under the pointer when a card arrives
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as QQC
@@ -9,14 +11,14 @@ Window {
     property bool forceVisible: false
     readonly property int pad: Theme.space3
     readonly property int cardWidth: 392
-    readonly property int maxHeight: Math.max(320, Screen.desktopAvailableHeight * 0.85)
+    readonly property int maxHeight: Math.max(320, notices.maxHeight > 0 ? notices.maxHeight : Screen.desktopAvailableHeight * 0.85)
 
     title: "HX ArchGuard"
     width: cardWidth + 2 * pad
     height: Math.max(1, Math.min(stack.implicitHeight + 2 * pad, maxHeight))
     // screenshots get a backdrop; on the desktop only the cards draw
     color: app.screenshotMode ? Theme.background : "transparent"
-    visible: forceVisible || cards.visibleCount > 0
+    visible: forceVisible || notices.windowWanted
 
     Flickable {
         id: flick

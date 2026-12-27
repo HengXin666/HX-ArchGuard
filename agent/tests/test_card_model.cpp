@@ -6,6 +6,7 @@
 #include "core/secret_store.h"
 #include "helpers.h"
 
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -51,6 +52,28 @@ class TestCardModel : public QObject {
 	QTemporaryDir tmp;
 
 private slots:
+	void parkedCardsLeaveTheStack()
+	{
+		CardModel m;
+		QSignalSpy reshown(&m, &CardModel::reshowRequested);
+		const int a = m.add("polkit", {}, {});
+		const int b = m.add("polkit", {}, {});
+		QCOMPARE(m.visibleCount(), 2);
+		m.setParked(a, true);
+		QVERIFY(m.isParked(a));
+		QCOMPARE(m.visibleCount(), 1);
+		QCOMPARE(m.data(m.index(0), CardModel::ParkedRole).toBool(), true);
+		m.setHidden(b, true);
+		QCOMPARE(m.visibleCount(), 0);
+		m.reshow(a); // tray / island "open": asks for the card even though only parked
+		QCOMPARE(reshown.count(), 1);
+		m.reshowAll();
+		QCOMPARE(reshown.count(), 3); // a (still parked until the host reveals it) and b
+		QVERIFY(!m.isHidden(b));
+		m.reshow(999);
+		QCOMPARE(reshown.count(), 3);
+	}
+
 	void allowAsksPasswordInTheSameCard()
 	{
 		Ui ui(tmp.path());

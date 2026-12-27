@@ -65,6 +65,11 @@ QString islandCallerRefusal(const IslandCaller &c, qint64 myUid)
 	return {};
 }
 
+QString IslandFeed::localIdOf(int cid)
+{
+	return localId(cid);
+}
+
 bool IslandFeed::allowFromIsland(const QString &kind, const QVariantMap &info)
 {
 	if (kind == kHome)
@@ -128,6 +133,7 @@ void IslandFeed::rebuild()
 	const qint64 now = QDateTime::currentMSecsSinceEpoch();
 	QHash<int, qint64> since;
 	QJsonArray out;
+	QStringList ids;
 	for (int row = 0; row < m_cards->rowCount(); ++row) {
 		const QModelIndex i = m_cards->index(row);
 		const int cid = i.data(CardModel::CidRole).toInt();
@@ -137,9 +143,11 @@ void IslandFeed::rebuild()
 		if (c.isEmpty())
 			continue;
 		since.insert(cid, at);
+		ids << localId(cid);
 		out << c;
 	}
 	m_since = since;
+	m_ids = ids;
 	const QByteArray json = QJsonDocument(out).toJson(QJsonDocument::Compact);
 	if (json == m_json)
 		return;

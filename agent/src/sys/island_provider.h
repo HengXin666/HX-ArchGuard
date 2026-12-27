@@ -21,13 +21,22 @@ public:
 	~IslandProvider() override;
 	// false when the session bus is missing or the name is taken (another agent, a --mock run)
 	bool start();
+	bool registered() const
+	{
+		return m_registered;
+	}
 
 public slots:
 	Q_SCRIPTABLE QString Cards();
 	Q_SCRIPTABLE void Activate(const QString &cardId, const QString &actionId);
+	// proposed contract addition (docs/island.md, 交接): the island reports the local ids it is displaying right now
+	Q_SCRIPTABLE void Presented(const QString &cardIdsJson);
 
 signals:
 	Q_SCRIPTABLE void Changed();
+	// not on the bus: the island (caller checks passed) has read these ids / says it displays these ids
+	void served(const QStringList &ids);
+	void presented(const QStringList &ids);
 
 private:
 	bool callerAllowed();

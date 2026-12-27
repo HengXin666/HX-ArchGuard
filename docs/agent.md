@@ -2,7 +2,7 @@
 
 Qt 6 QML 写的会话程序, 组件全部来自 HX-UI-Qt (QML 模块 `HxUi`, CMake FetchContent 固定 tag); 它取代 Python 版 hx-polkit-agent 的界面与 agent, 并显示主目录守卫 (hx-archguard-homed) 的审批
 
-- 每个 polkit 授权请求变成屏幕角落的一张侧边卡片: 允许, 拒绝, 总是允许; 不弹模态框, 不变暗, 不抢焦点
+- 每个 polkit 授权请求变成当前屏右上角 (面板下方) 的一张侧边卡片, HX-Island 在跑时先交给岛: 允许, 拒绝, 总是允许; 不弹模态框, 不变暗, 不抢焦点
 - enforce 模式下, 主目录根被拦下的每次新建也变成一张卡片: 允许一次, 总是允许, 拒绝, 总是拒绝
 - 托盘图标列出所有待处理请求; 管理窗口管理 polkit 授权记忆, 主目录规则, 最近事件和守卫模式
 - 守护进程不在时照常做 polkit 审批, 只是没有主目录部分
@@ -25,7 +25,7 @@ hx-archguard-homed ──system D-Bus org.hx.ArchGuard1.Home──▶ DBusGuardB
 |---|---|
 | `agent/src/core` | 不依赖界面的逻辑: 风险规则, 授权记忆, Controller, 卡片模型, 主目录守卫逻辑, 测试用的假对象 |
 | `agent/src/sys` | polkit-qt6 listener 与会话, logind 会话查找, 守卫的 D-Bus 客户端, 灵动岛 provider, sd_notify 与每日通知 |
-| `agent/src/ui` | 托盘, 卡片窗口 (layer-shell), 给 QML 的 AppState |
+| `agent/src/ui` | 托盘, 卡片与 HX-UI-Qt `NoticeHost` 的胶水 (放置, 堆叠, 岛的交接), 给 QML 的 AppState |
 | `agent/src/app` | main, 组装, 演示数据, 截图 |
 | `agent/qml` | 卡片与管理窗口 |
 | `agent/tests` | QtTest, 由 Python 版的测试移植 |
@@ -75,7 +75,7 @@ polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `Ca
 
 ## 界面
 
-- 卡片窗口: Wayland 下是 layer-shell 表面 (layer-shell-qt), 锚在右下角, 不占排除区, `KeyboardInteractivityOnDemand`: 不抢焦点, 不全局抓键盘, 点一下卡片才接收键盘输入; 没有 layer-shell (X11 等) 时是无边框工具窗口, 保持在可用区域右下角
+- 卡片窗口由 HX-UI-Qt 的 `NoticeHost` 放置: 每次出现时选用户正在用的屏 (活动窗口所在屏, 否则光标所在屏, 否则主屏; Wayland 下由合成器的活动输出决定), 放在右上角 (`[cards] corner` 可改), 在可用区域内, 也就是面板下方 (面板在哪条边都避开), 出现后不跟着光标跳屏; 屏幕增减, 分辨率或缩放变化时重新放置, 所在屏被拔掉就换屏重新显示。Wayland 下是 layer-shell 表面 (HX-UI-Qt 编译时找到 layer-shell-qt), 锚在角上, 排除区 0 (合成器让它避开面板), `KeyboardInteractivityOnDemand`: 不抢焦点, 点一下卡片才接收键盘输入, 只有密码卡片出现时主动要焦点; 没有 layer-shell (X11 等) 时是不接受焦点的无边框工具窗口。卡片从角上往下排, 旧卡片不动, 新卡片排在下面, 太多时滚动。HX-Island 在跑时卡片先交给岛, 见 [island.md](island.md) 的「交接」
 - 卡片栈按内容决定高度, 最新的在最下面; 超过屏幕 85% 时滚动
 - 管理窗口是 `AppWindow`, 关闭只是隐藏; 页面: 待处理, 授权记忆, 主目录规则 (增删, 按允许 / 拒绝筛选), 最近事件 (搜索), 状态与设置 (polkit 注册状态, 守卫模式, 主题)
 - 颜色, 圆角, 间距只用 `Theme` 令牌; 亮暗主题都有; 按钮都能 Tab 到并带焦点环; 减弱动效 (`HXUI_REDUCED_MOTION=1` 或 KDE 动画速度为 0) 时直接落到终态
@@ -91,7 +91,7 @@ scripts/agent-install.sh --system     # 装到 /usr/lib/hx-archguard (sudo)
 ```
 
 1. 编译到 `/tmp/hxag-build` (nice, `-j8`), 跑 ctest, `hx-archguard-agent --check`; 任何一步失败都不改动系统
-2. 安装程序, 用户单元 `hx-archguard-agent.service` (graphical-session.target, Type=notify) 与 `hx-archguard-agent-fallback.service`
+2. 安装程序, 用户单元 `hx-archguard-agent.service` (graphical-session.target, Type=notify) 与 `hx-archguard-agent-fallback.service`; 应用图标 (Q 版看板娘, `data/hx-archguard.png`) 装到 `~/.local/share/icons/hicolor/256x256/apps/hx-archguard.png`, 两个 desktop 文件都用 `Icon=hx-archguard`, 托盘仍用单色主题图标 (面板尺寸下清楚, 并区分有无待处理请求)
 3. 停掉正在运行的 hx-polkit-agent / KDE agent, 启动新的, 15 秒内确认: 服务 active, 日志有 `REGISTERED hx-archguard-agent for session …`, 进程在系统总线上有连接
 4. 确认成功后才 `mask --now plasma-polkit-agent`, 停用 hx-polkit-agent, 启用新的; 失败则回滚: 原来在跑的 hx-polkit-agent 重新启动, 否则 unmask 并启动 KDE agent
 

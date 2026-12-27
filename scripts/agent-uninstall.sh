@@ -58,6 +58,9 @@ if [[ $restored == 0 ]]; then
 fi
 
 rm -f "$UNIT_DIR/$OURS" "$UNIT_DIR/$FALLBACK" "$HOME/.local/share/applications/hx-archguard-agent.desktop"
+# 图标两个代理共用: 另一个的 desktop 文件还在就留着
+[[ -e "$HOME/.local/share/applications/hx-polkit-agent.desktop" ]] ||
+	rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/hx-archguard.png"
 uctl daemon-reload
 
 # 只删本程序的文件: /usr/lib/hx-archguard 里还有 hx-archguard-homed

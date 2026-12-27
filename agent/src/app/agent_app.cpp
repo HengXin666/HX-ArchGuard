@@ -13,8 +13,11 @@
 #include "sys/polkit_listener.h"
 #include "sys/session_lookup.h"
 #include "ui/app_state.h"
-#include "ui/side_window.h"
+#include "sys/island_handoff.h"
+#include "ui/card_notices.h"
 #include "ui/tray.h"
+
+#include <notice/notice_host.h>
 
 #include <QDir>
 #include <QQmlContext>
@@ -131,7 +134,14 @@ void AgentApp::startIsland()
 		return;
 	m_islandFeed = new IslandFeed(&m_cards, this);
 	m_island = new IslandProvider(m_islandFeed, qint64(::getuid()), this);
-	m_island->start();
+	if (!m_island->start())
+		return;
+	// cards go to the island first while it runs (docs/island.md, 交接); [island] handoff=false keeps them floating
+	if (!m_notices || !QSettings().value(QStringLiteral("island/handoff"), true).toBool())
+		return;
+	m_handoff = new IslandHandoff(this);
+	m_handoff->start(m_island);
+	m_notices->setHandoff(m_handoff);
 }
 
 QQmlApplicationEngine &AgentApp::engine()
@@ -141,7 +151,14 @@ QQmlApplicationEngine &AgentApp::engine()
 
 bool AgentApp::loadQml()
 {
+	// placement, stacking and the island handoff of the card window come from HX-UI-Qt's NoticeHost; [cards] corner
+	// = top-right (default) | top-left | bottom-right | bottom-left
+	m_notices = new hxui::NoticeHost(this);
+	m_notices->setCorner(QSettings().value(QStringLiteral("cards/corner"), QStringLiteral("top-right")).toString());
+	m_notices->setProperty("layerScope", QStringLiteral("hx-archguard-cards"));
+	m_cardNotices = new CardNotices(&m_cards, m_notices, this);
 	QQmlContext *ctx = m_engine.rootContext();
+	ctx->setContextProperty(QStringLiteral("notices"), m_notices);
 	ctx->setContextProperty(QStringLiteral("cards"), &m_cards);
 	ctx->setContextProperty(QStringLiteral("guard"), m_guard);
 	ctx->setContextProperty(QStringLiteral("polkit"), m_polkit);
@@ -158,7 +175,7 @@ bool AgentApp::loadQml()
 		return false;
 	}
 	if (m_opt.screenshotDir.isEmpty())
-		setupSideWindow(cardsWin);
+		m_notices->setWindow(cardsWin);
 	return true;
 }
 

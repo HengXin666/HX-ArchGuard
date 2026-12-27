@@ -2,7 +2,7 @@
 Type=Application
 Name=hx-polkit-agent
 Comment=非模态 polkit 授权代理
-Icon=dialog-password
+Icon=hx-archguard
 Exec=hx-polkit-agent run
 NoDisplay=true
 X-KDE-StartupNotify=false

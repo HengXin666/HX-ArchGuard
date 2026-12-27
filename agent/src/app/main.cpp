@@ -4,8 +4,10 @@
 #include "sys/session_lookup.h"
 
 #include <HxUi/HxUi.h>
+#include <notice/notice_host.h>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QIcon>
 #include <QQuickStyle>
 #include <QSocketNotifier>
 #include <QStandardPaths>
@@ -55,11 +57,8 @@ int check()
 	std::printf("session: %s\n", sid.isEmpty() ? qPrintable(QStringLiteral("not found: ") + err) : qPrintable(sid));
 	if (sid.isEmpty())
 		rc = 1;
-#ifdef HXAG_LAYER_SHELL
-	std::printf("layer-shell: built in\n");
-#else
-	std::printf("layer-shell: not built in (cards use a tool window)\n");
-#endif
+	std::printf(hxui::NoticeHost::layerShellBuiltIn() ? "layer-shell: built in (HX-UI-Qt NoticeHost)\n"
+													 : "layer-shell: not built in (cards use a tool window)\n");
 	return rc;
 }
 
@@ -74,6 +73,9 @@ int main(int argc, char *argv[])
 	QApplication app(argc, argv);
 	app.setQuitOnLastWindowClosed(false);
 	app.setApplicationDisplayName(QStringLiteral("HX ArchGuard"));
+	// mascot for the manage window and dialogs (Wayland takes it from the desktop file's Icon=hx-archguard); the tray
+	// keeps its monochrome theme glyphs, which stay legible at panel size and show the pending state
+	app.setWindowIcon(QIcon::fromTheme(QStringLiteral("hx-archguard"), QIcon(QStringLiteral(":/hx-archguard/hx-archguard.png"))));
 
 	QCommandLineParser p;
 	p.setApplicationDescription(QStringLiteral("非模态 polkit 审批与主目录审批 (侧边卡片)"));

@@ -9,11 +9,12 @@ Item {
     required property string kind
     required property var info
     required property bool hidden
+    required property bool parked // HX-Island has it
 
     Layout.fillWidth: true
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
-    visible: !hidden
-    opacity: hidden ? 0 : 1
+    visible: !hidden && !parked
+    opacity: visible ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
 
     Loader {

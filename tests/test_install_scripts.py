@@ -94,6 +94,7 @@ def test_install_success_masks_only_after_registration(sandbox):
     assert (home / ".config/systemd/user/hx-polkit-agent.service").exists()
     assert not list((home / ".local/share/hx-polkit-agent").rglob("__pycache__"))
     assert (home / ".local/share/applications/hx-polkit-agent.desktop").exists()
+    assert (home / ".local/share/icons/hicolor/256x256/apps/hx-archguard.png").exists()
 
 
 @pytest.mark.parametrize("failure", [{"FAKE_REG": "no"}, {"FAKE_BUS": "no"}, {"FAKE_START": "fail"}])
@@ -125,3 +126,4 @@ def test_uninstall_restores_kde(sandbox):
     assert not (home / ".local/share/hx-polkit-agent").exists()
     assert not (home / ".config/systemd/user/hx-polkit-agent.service").exists()
     assert not (home / ".local/share/applications/hx-polkit-agent.desktop").exists()
+    assert not (home / ".local/share/icons/hicolor/256x256/apps/hx-archguard.png").exists()

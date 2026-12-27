@@ -8,6 +8,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusError>
 #include <QDBusReply>
+#include <QJsonArray>
+#include <QJsonDocument>
 
 namespace ag {
 
@@ -76,7 +78,19 @@ QString IslandProvider::Cards()
 {
 	if (!callerAllowed())
 		return {};
+	emit served(m_feed->ids());
 	return QString::fromUtf8(m_feed->cardsJson());
+}
+
+void IslandProvider::Presented(const QString &cardIdsJson)
+{
+	if (!callerAllowed())
+		return;
+	QStringList ids;
+	for (const QJsonValue &v : QJsonDocument::fromJson(cardIdsJson.toUtf8()).array())
+		if (v.isString() && v.toString().size() <= 16)
+			ids << v.toString();
+	emit presented(ids);
 }
 
 void IslandProvider::Activate(const QString &cardId, const QString &actionId)
