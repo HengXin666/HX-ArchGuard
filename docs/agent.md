@@ -90,7 +90,17 @@ scripts/agent-install.sh              # 装到 ~/.local/lib/hx-archguard
 scripts/agent-install.sh --system     # 装到 /usr/lib/hx-archguard (sudo)
 ```
 
-1. 编译到 `/tmp/hxag-build` (nice, `-j8`), 跑 ctest, `hx-archguard-agent --check`; 任何一步失败都不改动系统
+不在本机编译时, 用 CI (`.github/workflows/agent.yml`, Arch 容器编译并跑 ctest) 的产物:
+
+```bash
+gh run download -R HengXin666/HX-ArchGuard -n hx-archguard-agent -D /tmp/hxag-ci
+chmod +x /tmp/hxag-ci/hx-archguard-agent
+HX_SKIP_BUILD=1 HX_AGENT_BIN=/tmp/hxag-ci/hx-archguard-agent scripts/agent-install.sh
+```
+
+产物链接机主同版本的 Qt 与 polkit-qt6 (见产物里的 `BUILT-AGAINST`); Qt 升级后重跑 CI 再装
+
+1. 编译到 `/tmp/hxag-build` (nice, `-j8`), 跑 ctest, `hx-archguard-agent --check`; 任何一步失败都不改动系统 (`HX_SKIP_BUILD=1` 时只跳过编译与 ctest)
 2. 安装程序, 用户单元 `hx-archguard-agent.service` (graphical-session.target, Type=notify) 与 `hx-archguard-agent-fallback.service`; 应用图标 (Q 版看板娘, `data/hx-archguard.png`) 装到 `~/.local/share/icons/hicolor/256x256/apps/hx-archguard.png`, 两个 desktop 文件都用 `Icon=hx-archguard`, 托盘仍用单色主题图标 (面板尺寸下清楚, 并区分有无待处理请求)
 3. 停掉正在运行的 hx-polkit-agent / KDE agent, 启动新的, 15 秒内确认: 服务 active, 日志有 `REGISTERED hx-archguard-agent for session …`, 进程在系统总线上有连接
 4. 确认成功后才 `mask --now plasma-polkit-agent`, 停用 hx-polkit-agent, 启用新的; 失败则回滚: 原来在跑的 hx-polkit-agent 重新启动, 否则 unmask 并启动 KDE agent
