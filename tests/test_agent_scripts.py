@@ -1,4 +1,4 @@
-"""用假的 systemctl / journalctl / busctl 跑 agent-install.sh 与 agent-uninstall.sh, 验证切换顺序与回滚。"""
+"""用假的 systemctl / journalctl 跑 agent-install.sh 与 agent-uninstall.sh, 验证切换顺序与回滚。"""
 import os
 import subprocess
 from pathlib import Path
@@ -20,7 +20,7 @@ done
 u="${units[0]:-}"
 S="$FAKE_STATE"
 case "$cmd" in
-  start)
+  start|restart)
     [[ -f "$S/$u.masked" ]] && exit 1
     if [[ "$u" == hx-archguard-agent.service && "$FAKE_START" == fail ]]; then exit 1; fi
     touch "$S/$u.active" ;;
@@ -40,14 +40,6 @@ JOURNALCTL = r"""#!/bin/bash
 exit 0
 """
 
-BUSCTL = r"""#!/bin/bash
-case "$2" in
-  list) echo ":1.7 1 systemd root"; [[ "$FAKE_BUS" == ok ]] && echo ":1.99 4242 hx-archguard-ag hx :1.99 user@1000.service" ;;
-esac
-exit 0
-"""
-
-
 def _stub(d: Path, name: str, body: str):
     p = d / name
     p.write_text(body)
@@ -58,7 +50,7 @@ def _stub(d: Path, name: str, body: str):
 def sandbox(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    for name, body in (("systemctl", SYSTEMCTL), ("journalctl", JOURNALCTL), ("busctl", BUSCTL)):
+    for name, body in (("systemctl", SYSTEMCTL), ("journalctl", JOURNALCTL)):
         _stub(bindir, name, body)
     _stub(bindir, "sleep", "#!/bin/sh\nexit 0\n")
     _stub(tmp_path, "fake-agent", "#!/bin/sh\nexit 0\n")
@@ -71,7 +63,7 @@ def sandbox(tmp_path):
     home.mkdir()
     env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}", HOME=str(home),
                XDG_CONFIG_HOME=str(home / ".config"), XDG_STATE_HOME=str(home / ".local/state"),
-               FAKE_LOG=str(tmp_path / "log"), FAKE_STATE=str(state), FAKE_REG="ok", FAKE_BUS="ok",
+               FAKE_LOG=str(tmp_path / "log"), FAKE_STATE=str(state), FAKE_REG="ok",
                FAKE_START="ok", HX_SKIP_BUILD="1", HX_SKIP_PREFLIGHT="1", HX_VERIFY_TIMEOUT="2",
                HX_AGENT_BIN=str(tmp_path / "fake-agent"))
     return tmp_path, env
@@ -114,7 +106,7 @@ def test_install_stops_running_old_agent_first(sandbox):
     assert log.index(f"systemctl --user stop {OLD}") < log.index(f"systemctl --user start {OURS}")
 
 
-@pytest.mark.parametrize("failure", [{"FAKE_REG": "no"}, {"FAKE_BUS": "no"}, {"FAKE_START": "fail"}])
+@pytest.mark.parametrize("failure", [{"FAKE_REG": "no"}, {"FAKE_START": "fail"}])
 def test_install_rolls_back_to_kde_when_nothing_ran(sandbox, failure):
     tmp, env = sandbox
     env.update(failure)
@@ -138,6 +130,40 @@ def test_install_rolls_back_to_running_python_agent(sandbox):
     assert log[-1] == f"systemctl --user start {OLD}" or f"systemctl --user start {OLD}" in log
     assert f"systemctl --user unmask {KDE}" not in log
     assert (tmp / "state" / f"{OLD}.active").exists()
+
+
+def _running_ours(tmp, env):
+    lib = Path(env["HOME"]) / ".local/lib/hx-archguard"
+    lib.mkdir(parents=True)
+    (lib / "hx-archguard-agent").write_text("previous")
+    (tmp / "state" / f"{OURS}.active").touch()
+    (tmp / "state" / f"{OURS}.enabled").touch()
+    return lib / "hx-archguard-agent"
+
+
+def test_reinstall_restarts_running_agent(sandbox):
+    tmp, env = sandbox
+    _running_ours(tmp, env)
+    r = _run("agent-install.sh", env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    log = _log(tmp)
+    assert f"systemctl --user restart {OURS}" in log
+    assert f"systemctl --user start {OURS}" not in log
+
+
+def test_reinstall_rolls_back_to_previous_binary(sandbox):
+    tmp, env = sandbox
+    binary = _running_ours(tmp, env)
+    env["FAKE_REG"] = "no"
+    r = _run("agent-install.sh", env)
+    assert r.returncode == 1
+    assert binary.read_text() == "previous"
+    log = _log(tmp)
+    assert f"systemctl --user unmask {KDE}" not in log
+    assert f"systemctl --user disable {OURS}" not in log
+    state = tmp / "state"
+    assert (state / f"{OURS}.active").exists() and (state / f"{OURS}.enabled").exists()
+    assert not (state / f"{KDE}.active").exists()
 
 
 def test_missing_binary_changes_nothing(sandbox):

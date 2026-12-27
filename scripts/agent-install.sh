@@ -9,7 +9,7 @@
 #   2. 安装程序与用户单元
 #   3. 记下现状 -> 停旧 agent -> 启动新的 -> 15 秒内确认注册成功
 #   4. 成功才 mask KDE agent, 停用 hx-polkit-agent, 启用新的; 任何失败都回滚:
-#      停掉新的, 原来在跑的 hx-polkit-agent 重新启动, 否则 unmask 并启动 KDE agent
+#      停掉新的, 原来在跑的是本 agent 就换回上一版再启动, 是 hx-polkit-agent 就重新启动它, 否则 unmask 并启动 KDE agent
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,8 +67,10 @@ install -Dm644 "$SRC/data/hx-archguard.png" "$HOME/.local/share/icons/hicolor/25
 uctl daemon-reload
 
 # ---------- 3. 切换 ----------
+ours_active=0
 old_active=0
 kde_active=0
+uctl is-active --quiet "$OURS" && ours_active=1
 uctl is-active --quiet "$OLD" && old_active=1
 uctl is-active --quiet "$KDE" && kde_active=1
 since="$(date '+%Y-%m-%d %H:%M:%S')"
@@ -77,10 +79,14 @@ rollback() {
 	trap - ERR INT TERM
 	say "注册失败, 回滚…"
 	uctl stop "$OURS" 2>/dev/null || true
-	uctl disable "$OURS" 2>/dev/null || true
-	if [[ $old_active == 1 ]]; then
+	if [[ $ours_active == 1 && -e "$PREFIX/hx-archguard-agent.bak" ]]; then
+		asroot mv -f "$PREFIX/hx-archguard-agent.bak" "$PREFIX/hx-archguard-agent"
+		uctl start "$OURS" || say "警告: 上一版 $OURS 启动失败, 请手动: systemctl --user start $OURS"
+	elif [[ $old_active == 1 ]]; then
+		uctl disable "$OURS" 2>/dev/null || true
 		uctl start "$OLD" || say "警告: $OLD 启动失败, 请手动: systemctl --user start $OLD"
 	else
+		uctl disable "$OURS" 2>/dev/null || true
 		uctl unmask "$KDE" 2>/dev/null || true
 		uctl start "$KDE" || say "警告: KDE agent 启动失败, 请手动: systemctl --user start $KDE"
 	fi
@@ -89,23 +95,21 @@ rollback() {
 	exit 1
 }
 
+# READY_LINE 只在 polkitd 经系统总线接受注册后才打印, 它本身就证明连上了系统总线
 registered() {
 	uctl is-active --quiet "$OURS" || return 1
 	journalctl --user -u "$OURS" --since "$since" --no-pager -o cat 2>/dev/null |
-		grep -qF "$READY_LINE" || return 1
-	if command -v busctl >/dev/null; then
-		local pid
-		pid="$(uctl show -p MainPID --value "$OURS")"
-		busctl --system list --no-legend 2>/dev/null |
-			awk -v p="$pid" '$1 ~ /^:/ && $2 == p {f=1} END {exit !f}' || return 1
-	fi
+		grep -qF "$READY_LINE"
 }
 
 trap rollback ERR INT TERM
 [[ $old_active == 1 ]] && { say "停止 $OLD"; uctl stop "$OLD" || true; }
 [[ $kde_active == 1 ]] && { say "停止 KDE agent"; uctl stop "$KDE" || true; }
-say "启动 $OURS"
-timeout $((VERIFY_TIMEOUT + 5)) systemctl --user start "$OURS" || rollback
+# 单元已在跑时 start 什么都不做, 要 restart 才换上新二进制
+start=start
+[[ $ours_active == 1 ]] && start=restart
+say "$start $OURS"
+timeout $((VERIFY_TIMEOUT + 5)) systemctl --user "$start" "$OURS" || rollback
 
 ok=0
 for _ in $(seq 1 "$((VERIFY_TIMEOUT * 2))"); do
