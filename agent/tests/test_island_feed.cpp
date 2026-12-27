@@ -237,6 +237,73 @@ private slots:
 		QCOMPARE(feed.cardsJson(), QByteArray("[]"));
 	}
 
+	// an island with "input": every request answered on the island, the password typed there,
+	// nothing raised
+	void inputIslandApprovesEverything()
+	{
+		Env env(dir(), QStringLiteral("pw"));
+		env.feed.setIslandInput(true);
+		AuthRequest high = makeReq(kPkg, {}, {}, kUid, "h");
+		high.details.insert("requester", "/usr/bin/plasma-discover");
+		env.begin(high);
+		const QJsonObject c = env.cards().first().toObject();
+		QCOMPARE(c.value("urgency").toInt(), 3);
+		QCOMPARE(c.value("title").toString(), QStringLiteral("msg ") + kPkg);
+		QVERIFY(c.value("subtitle").toString().startsWith(QStringLiteral("plasma-discover · ")));
+		QCOMPARE(Env::actionIds(c), (QStringList{"deny", "allow"}));
+		QCOMPARE(env.feed.activate(c.value("id").toString(), "allow"), IslandFeed::Outcome::Done);
+		QCOMPARE(env.results.value("h"), kAuthorized);
+		QVERIFY(env.approvals.list().isEmpty()); // still never remembered
+	}
+
+	void inputIslandTakesThePassword()
+	{
+		Env env(dir(), std::nullopt);
+		env.feed.setIslandInput(true);
+		env.begin(makeReq(kWifi, {}, {}, 0, "r")); // root's password
+		const QString id = env.cards().first().toObject().value("id").toString();
+		const int cid = id.mid(1).toInt();
+		QCOMPARE(env.feed.activate(id, "allow"), IslandFeed::Outcome::Done);
+		QCOMPARE(env.model.kind(cid), QStringLiteral("password"));
+		QJsonObject c = env.cards().first().toObject();
+		QCOMPARE(c.value("icon").toString(), QStringLiteral("lock"));
+		QCOMPARE(c.value("input").toObject().value("secret").toBool(), true);
+		QCOMPARE(c.value("input").toObject().value("identity").toString(), QStringLiteral("root"));
+		QCOMPARE(Env::actionIds(c), (QStringList{"deny", "allow"}));
+		QCOMPARE(env.feed.activate(id, "allow"),
+				 IslandFeed::Outcome::Ignored); // the text comes with Answer
+		QCOMPARE(env.feed.answer(id, "wrong"), IslandFeed::Outcome::Done);
+		c = env.cards().first().toObject();
+		QVERIFY(!c.value("input").toObject().value("error").toString().isEmpty());
+		QCOMPARE(env.feed.answer(id, "pw"), IslandFeed::Outcome::Done);
+		QCOMPARE(env.results.value("r"), kAuthorized);
+		QVERIFY(!env.secrets.get("root")); // another identity's password is never kept
+		QCOMPARE(env.feed.answer(id, "pw"), IslandFeed::Outcome::Ignored);
+	}
+
+	void inputIslandOwnPasswordIsRemembered()
+	{
+		Env env(dir(), std::nullopt);
+		env.feed.setIslandInput(true);
+		env.begin(makeReq(kWifi, {}, {}, kUid, "a"));
+		const QString id = env.cards().first().toObject().value("id").toString();
+		env.feed.activate(id, "allow");
+		QCOMPARE(env.feed.answer(id, "pw"), IslandFeed::Outcome::Done);
+		QCOMPARE(env.results.value("a"), kAuthorized);
+		QCOMPARE(env.secrets.get("hx").value_or(""),
+				 QStringLiteral("pw")); // as the side card's switch, on
+	}
+
+	void answerNeedsInputIsland()
+	{
+		Env env(dir(), std::nullopt);
+		env.begin(makeReq(kWifi, {}, {}, kUid, "a"));
+		const QString id = env.cards().first().toObject().value("id").toString();
+		env.feed.activate(id, "allow");
+		QCOMPARE(env.feed.answer(id, "pw"), IslandFeed::Outcome::Ignored);
+		QVERIFY(env.sessions.created.empty());
+	}
+
 	void callerCheck()
 	{
 		IslandCaller c{1000, ":1.5", ":1.5", "/usr/bin/hx-island"};

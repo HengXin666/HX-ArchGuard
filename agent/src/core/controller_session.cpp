@@ -69,13 +69,17 @@ void Controller::onSessionCompleted(const QString &pid, bool gained)
 			const Approval a = d.approvals->add(p->req);
 			qCInfo(lcAgent).noquote() << "remembered approval" << a.id << "(" << p->req.actionId << ")";
 		}
+		const QString title = p->trustedTitle, what = p->trustedWhat;
 		finish(*p, kAuthorized);
+		if (!title.isEmpty() && d.trustedNotice)
+			d.trustedNotice(title, what);
 		return;
 	}
 	if (p->source == QLatin1String("stored")) {
 		qCWarning(lcAgent).noquote() << "saved password rejected, deleting it and asking (request" << pid
 									 << ")";
 		d.secrets->clear(p->ident->name);
+		p->trustedTitle.clear();
 		if (p->card) {
 			d.cards->close(p->card);
 			p->card = 0;

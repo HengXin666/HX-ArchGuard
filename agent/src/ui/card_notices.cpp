@@ -46,7 +46,7 @@ void CardNotices::sync()
 		const int cid = i.data(CardModel::CidRole).toInt();
 		const QString kind = i.data(CardModel::KindRole).toString();
 		const QString key = keyOf(cid);
-		const bool keyboard = kind == kPassword;
+		const bool keyboard = kind == kPassword && !(m_islandInput && m_cards->isParked(cid));
 		const bool hidden = i.data(CardModel::HiddenRole).toBool();
 		live.insert(key);
 		if (!m_host->model()->contains(key)) {
@@ -74,6 +74,14 @@ void CardNotices::sync()
 		if (!live.contains(key))
 			m_host->withdraw(key); // answered or ended anywhere: the island drops it on its next read
 	m_syncing = false;
+}
+
+void CardNotices::setIslandInput(bool on)
+{
+	if (m_islandInput == on)
+		return;
+	m_islandInput = on;
+	sync();
 }
 
 void CardNotices::onState(const QString &key, const QString &state)

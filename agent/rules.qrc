@@ -1,5 +1,6 @@
 <RCC>
 	<qresource prefix="/hx-archguard">
 		<file alias="rules.toml">../hx_polkit_agent/data/rules.toml</file>
+		<file alias="trust.toml">trust.toml</file>
 	</qresource>
 </RCC>

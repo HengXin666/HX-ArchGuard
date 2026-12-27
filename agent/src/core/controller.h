@@ -4,6 +4,7 @@
 #include "core/approvals.h"
 #include "core/controller_types.h"
 #include "core/risk.h"
+#include "core/trust.h"
 
 #include <map>
 #include <vector>
@@ -26,6 +27,12 @@ struct ControllerDeps {
 	SessionFactory sessionFactory;
 	qint64 myUid = -1;
 	int timeoutMs = kTimeoutMs;
+	// the owner's own tools (trust.toml); null trusts nothing
+	const TrustPolicy *trust = nullptr;
+	// whether the agent's session is the active local one, asked only when an entry could match
+	std::function<bool()> sessionActive;
+	// a trusted request was approved without a card: title (the entry's), body (program basename)
+	std::function<void(const QString &title, const QString &body)> trustedNotice;
 };
 
 class Controller {
@@ -51,6 +58,7 @@ private:
 	struct Pending;
 	Pending *find(const QString &pid) const;
 	bool isSelf(const std::optional<Identity> &ident) const;
+	bool approveTrusted(Pending &p);
 	void proceed(Pending &p);
 	void askPassword(Pending &p, const QString &error, const QString &prompt = QStringLiteral("密码:"),
 					 bool echo = false);

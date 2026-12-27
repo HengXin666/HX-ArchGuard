@@ -58,6 +58,8 @@ private:
 	AgentOptions m_opt;
 	CardModel m_cards;
 	std::unique_ptr<RiskClassifier> m_classifier;
+	std::unique_ptr<TrustPolicy> m_trust;
+	QString m_session;
 	std::unique_ptr<ApprovalStore> m_approvals;
 	std::unique_ptr<SecretStore> m_secrets;
 	std::unique_ptr<Scheduler> m_scheduler;

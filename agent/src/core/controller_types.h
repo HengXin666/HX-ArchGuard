@@ -26,6 +26,7 @@ inline const QString kCancelled = QStringLiteral("cancelled");
 // a request card: plain fields, the UI escapes nothing
 struct RequestView {
 	QString id, title, message, command, action, identity, icon, riskTitle, riskReason;
+	QString requester; // the asking process's executable, for the island card
 	bool high = false;
 	bool ownIdentity = false; // the user's own password authenticates it (a saved one may be used)
 	QStringList actions; // allow, deny[, always]

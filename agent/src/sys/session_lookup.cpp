@@ -80,4 +80,19 @@ QString findGraphicalSession(uint uid, QString *error)
 	return {};
 }
 
+bool sessionIsActiveLocal(const QString &sid)
+{
+	if (sid.isEmpty())
+		return false;
+	const QVariant path =
+		call(QStringLiteral("/org/freedesktop/login1"), kLogin1 + QStringLiteral(".Manager"),
+			 QStringLiteral("GetSession"), {sid}, nullptr);
+	const QString p = path.value<QDBusObjectPath>().path();
+	if (p.isEmpty())
+		return false;
+	const QString iface = kLogin1 + QStringLiteral(".Session");
+	return property(p, iface, QStringLiteral("Active"), nullptr).toBool() &&
+		   !property(p, iface, QStringLiteral("Remote"), nullptr).toBool();
+}
+
 } // namespace ag

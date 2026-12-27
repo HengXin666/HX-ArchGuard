@@ -22,6 +22,7 @@ add_library(hxag_core STATIC
 	src/core/request.cpp src/core/request.h
 	src/core/realpath.cpp src/core/realpath.h
 	src/core/risk.cpp src/core/risk.h
+	src/core/trust.cpp src/core/trust.h
 	src/core/procinfo.cpp src/core/procinfo.h
 	src/core/approvals.cpp src/core/approvals.h
 	src/core/controller_types.h src/core/controller_p.h
@@ -105,7 +106,7 @@ option(HXAG_TESTS "build unit tests (ctest)" ON)
 if(HXAG_TESTS)
 	find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
 	enable_testing()
-	foreach(t risk approvals controller procinfo guard_logic home_guard card_model island_feed)
+	foreach(t risk trust approvals controller controller_trust procinfo guard_logic home_guard card_model island_feed)
 		add_executable(test_${t} tests/test_${t}.cpp)
 		target_link_libraries(test_${t} PRIVATE hxag_core Qt6::Test)
 		add_test(NAME ${t} COMMAND test_${t})

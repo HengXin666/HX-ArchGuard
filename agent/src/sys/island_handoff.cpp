@@ -16,6 +16,7 @@ namespace {
 const QString kIsland = QStringLiteral("org.hx.Island1");
 const QString kIslandPath = QStringLiteral("/org/hx/Island1");
 const QString kPresented = QStringLiteral("presented");
+const QString kInput = QStringLiteral("input");
 } // namespace
 
 IslandHandoff::IslandHandoff(QObject *parent) : hxui::NoticeHandoff(parent)
@@ -57,6 +58,7 @@ void IslandHandoff::askFeatures()
 		const QDBusPendingReply<QStringList> reply = *call;
 		m_presentedMode = reply.isValid() && reply.value().contains(kPresented);
 		qCInfo(lcAgent) << "island: acknowledges cards by" << (m_presentedMode ? "Presented" : "reading Cards()");
+		setInput(m_islandUp && reply.isValid() && reply.value().contains(kInput));
 	});
 }
 
@@ -79,11 +81,23 @@ void IslandHandoff::setIslandUp(bool up)
 	if (!up) {
 		m_pending.clear();
 		m_last.clear();
+		setInput(false);
 	}
 	if (was != available()) {
 		qCInfo(lcAgent) << "island:" << (available() ? "present, cards go to the island first" : "gone, cards float");
 		emit availableChanged();
 	}
+}
+
+void IslandHandoff::setInput(bool on)
+{
+	if (m_input == on)
+		return;
+	m_input = on;
+	qCInfo(lcAgent) << "island:"
+					<< (on ? "answers requests itself (approve and password on the island)"
+						   : "does not take input, passwords go to ArchGuard's card");
+	emit islandInputChanged(on);
 }
 
 void IslandHandoff::offer(const QString &key, const QVariantMap &)

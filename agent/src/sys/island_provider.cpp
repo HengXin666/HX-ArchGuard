@@ -8,10 +8,35 @@
 #include <QDBusConnectionInterface>
 #include <QDBusError>
 #include <QDBusReply>
+#include <QDBusMessage>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QJsonDocument>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace ag {
+
+void pushIslandNotice(const QString &title, const QString &subtitle, const QString &value)
+{
+	QDBusConnection bus = QDBusConnection::sessionBus();
+	if (!bus.isConnected())
+		return;
+	const QJsonObject card{{QStringLiteral("id"), QStringLiteral("archguard-trusted")},
+						   {QStringLiteral("kind"), QStringLiteral("approval")},
+						   {QStringLiteral("urgency"), 1},
+						   {QStringLiteral("title"), title},
+						   {QStringLiteral("subtitle"), subtitle},
+						   {QStringLiteral("value"), value},
+						   {QStringLiteral("icon"), QStringLiteral("shield-check")},
+						   {QStringLiteral("ttlMs"), 2500}};
+	QDBusMessage m = QDBusMessage::createMethodCall(
+		QStringLiteral("org.hx.Island1"), QStringLiteral("/org/hx/Island1"),
+		QStringLiteral("org.hx.Island1"), QStringLiteral("Push"));
+	m << QString::fromUtf8(QJsonDocument(card).toJson(QJsonDocument::Compact));
+	bus.asyncCall(m, 1000); // no island: the call fails quietly
+}
 
 IslandProvider::IslandProvider(IslandFeed *feed, qint64 myUid, QObject *parent)
 	: QObject(parent), m_feed(feed), m_myUid(myUid)
@@ -91,6 +116,36 @@ void IslandProvider::Presented(const QString &cardIdsJson)
 		if (v.isString() && v.toString().size() <= 16)
 			ids << v.toString();
 	emit presented(ids);
+}
+
+// The island wrote the text and closed its end before the call, so a non-blocking read drains it;
+// at most 4 KiB
+static QByteArray readAnswer(int fd)
+{
+	QByteArray out;
+	if (fd < 0)
+		return out;
+	::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL) | O_NONBLOCK);
+	char buf[512];
+	while (out.size() < 4096) {
+		const ssize_t n = ::read(fd, buf, sizeof buf);
+		if (n <= 0)
+			break;
+		out.append(buf, int(n));
+	}
+	memset(buf, 0, sizeof buf);
+	return out;
+}
+
+void IslandProvider::Answer(const QString &cardId, const QDBusUnixFileDescriptor &text)
+{
+	if (!callerAllowed())
+		return;
+	QByteArray raw = readAnswer(text.fileDescriptor());
+	const auto r = m_feed->answer(cardId, QString::fromUtf8(raw));
+	raw.fill('\0');
+	qCInfo(lcAgent).noquote() << "island: answer on a card ->"
+							  << (r == IslandFeed::Outcome::Done ? "submitted" : "ignored");
 }
 
 void IslandProvider::Activate(const QString &cardId, const QString &actionId)

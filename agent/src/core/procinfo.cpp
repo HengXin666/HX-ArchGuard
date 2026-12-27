@@ -76,13 +76,52 @@ Details parsePkexec(const QStringList &argv)
 			{QStringLiteral("user"), user.isEmpty() ? QStringLiteral("root") : user}};
 }
 
+qint64 readStatusField(const QString &pid, const QString &field, const QString &proc)
+{
+	QFile f(proc + u'/' + pid + QStringLiteral("/status"));
+	if (!f.open(QIODevice::ReadOnly))
+		return -1;
+	const QByteArray key = field.toLatin1() + ':';
+	for (const QByteArray &line : f.readAll().split('\n')) {
+		if (!line.startsWith(key))
+			continue;
+		const QList<QByteArray> parts = line.mid(key.size()).simplified().split(' ');
+		bool ok = false;
+		const qint64 v = parts.value(0).toLongLong(&ok);
+		return ok ? v : -1;
+	}
+	return -1;
+}
+
+// pkexec uses its parent as the subject; when the subject is pkexec itself the asking process is
+// one up
+static void addRequester(Details &out, const QString &subject, const QString &proc)
+{
+	if (!isPid(subject))
+		return;
+	QString pid = subject;
+	if (!parsePkexec(readArgv(pid, proc)).isEmpty()) {
+		const qint64 ppid = readStatusField(pid, QStringLiteral("PPid"), proc);
+		if (ppid <= 0)
+			return;
+		pid = QString::number(ppid);
+	}
+	const QString exe = QFile::symLinkTarget(proc + u'/' + pid + QStringLiteral("/exe"));
+	const qint64 uid = readStatusField(pid, QStringLiteral("Uid"), proc);
+	if (exe.isEmpty() || uid < 0)
+		return;
+	out.insert(QStringLiteral("requester"), exe);
+	out.insert(QStringLiteral("requester-uid"), QString::number(uid));
+}
+
 Details enrichDetails(const Details &details, const QString &proc)
 {
 	Details out = details;
-	if (!out.value(QStringLiteral("program")).isEmpty())
-		return out;
 	const QString subject = out.value(QStringLiteral("polkit.subject-pid"));
 	const QString caller = out.value(QStringLiteral("polkit.caller-pid"));
+	addRequester(out, subject, proc);
+	if (!out.value(QStringLiteral("program")).isEmpty())
+		return out;
 	for (const QString &pid : {subject, caller}) {
 		if (!isPid(pid))
 			continue;

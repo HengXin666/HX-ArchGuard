@@ -1,0 +1,45 @@
+# hx-archguard 信任的自己的工具
+#
+# 命中任意一条 [[trust]] 的请求不出卡片: 用已保存的密码直接批准, 岛上闪一条几秒的通知, 日志记一行
+# (action, 条目 id, 发起程序 basename, 命令行哈希). 没有保存的密码时照常出卡片
+#
+# 每条都要同时满足:
+#   actions     polkit action id (fnmatch 通配)
+#   requesters  发起请求的进程 (pkexec 的父进程, D-Bus 调用方) 的规范路径; 可通配, * 不跨 /
+#   program     pkexec 才有, 也必须有: 被执行程序的规范路径, 精确相等
+#   args        pkexec 才有, 也必须有: 程序后面的参数, 逐个通配, 个数相同; 绝对路径参数必须是你自己的文件,
+#               路径上没有符号链接
+# 另外: 发起进程以你的 uid 运行, 所在会话是本机的活动会话. org.freedesktop.policykit.exec 不能只写 action,
+# ArchGuard 自己的 org.hx.archguard.* 不能信任
+# "~/" 展开成主目录
+#
+# 自己加条目或停用这里的: ~/.config/hx-polkit-agent/trust.toml, 追加 [[trust]], 或顶层 disable = ["条目id"];
+# 改完重启 agent (systemctl --user restart hx-archguard-agent)
+
+# ---------- hx-pxy 客户端 (AppImage) ----------
+[[trust]]
+id = "hx-pxy-tun"
+title = "hx-pxy 给自带的 Mihomo 和 hx-pxyd 开 TUN 权限"
+actions = ["org.freedesktop.policykit.exec"]
+requesters = ["/tmp/.mount_HX-Pxy*/usr/bin/hx-pxy-client"]
+program = "/usr/bin/setcap"
+args = ["cap_net_admin,cap_net_bind_service=+ep", "~/.local/share/hx-pxy-client/bin/mihomo",
+        "cap_net_admin=+ep", "~/.local/share/hx-pxy-client/bin/hx-pxyd"]
+
+[[trust]]
+id = "hx-pxy-tun-daemon"
+title = "hx-pxy 给更新后的 hx-pxyd 补 TUN 权限"
+actions = ["org.freedesktop.policykit.exec"]
+requesters = ["/tmp/.mount_HX-Pxy*/usr/bin/hx-pxy-client"]
+program = "/usr/bin/setcap"
+args = ["cap_net_admin=+ep", "~/.local/share/hx-pxy-client/bin/hx-pxyd"]
+
+# Mihomo 开 TUN 时让 systemd-resolved 把 DNS 指向 TUN 网卡, 关 TUN 时还原
+[[trust]]
+id = "hx-pxy-dns"
+title = "hx-pxy 的 Mihomo 设置 TUN 网卡的 DNS"
+actions = ["org.freedesktop.resolve1.set-dns-servers", "org.freedesktop.resolve1.set-domains",
+           "org.freedesktop.resolve1.set-default-route", "org.freedesktop.resolve1.set-llmnr",
+           "org.freedesktop.resolve1.set-mdns", "org.freedesktop.resolve1.set-dns-over-tls",
+           "org.freedesktop.resolve1.set-dnssec", "org.freedesktop.resolve1.revert"]
+requesters = ["~/.local/share/hx-pxy-client/bin/mihomo", "~/.local/share/hx-pxy-client/bin/hx-pxyd"]

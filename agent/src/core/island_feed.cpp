@@ -79,7 +79,55 @@ bool IslandFeed::allowFromIsland(const QString &kind, const QVariantMap &info)
 		   info.value(QStringLiteral("ownIdentity")).toBool();
 }
 
-QJsonObject IslandFeed::cardFor(int cid, const QString &kind, const QVariantMap &info, qint64 updatedAt)
+// input mode: the request in the card's own words (polkit's message), who asked, the command; a
+// password card adds an input field the island submits through Answer
+static QJsonObject inputCard(QJsonObject c, const QString &kind, const QVariantMap &info)
+{
+	const QVariantMap prompt = info.value(QStringLiteral("prompt")).toMap();
+	const bool high = info.value(QStringLiteral("high")).toBool() ||
+					  prompt.value(QStringLiteral("high")).toBool();
+	QString message = info.value(QStringLiteral("message")).toString();
+	if (message.isEmpty())
+		message = prompt.value(QStringLiteral("message")).toString().simplified();
+	const QString command = info.value(QStringLiteral("command")).toString();
+	QString who = QFileInfo(info.value(QStringLiteral("requester")).toString()).fileName();
+	if (who.isEmpty())
+		who = QFileInfo(command.section(u' ', 0, 0)).fileName();
+	const QString risk = high ? info.value(QStringLiteral("riskTitle")).toString() : QString();
+	QStringList sub;
+	for (const QString &part : {who, risk})
+		if (!part.isEmpty())
+			sub << part;
+	c.insert(QStringLiteral("title"),
+			 message.isEmpty() ? info.value(QStringLiteral("action")).toString() : message);
+	c.insert(QStringLiteral("subtitle"), sub.join(QStringLiteral(" · ")));
+	c.insert(QStringLiteral("value"),
+			 command.isEmpty() ? info.value(QStringLiteral("action")).toString() : command);
+	QJsonArray actions{
+		action(kDeny, QStringLiteral("拒绝"), QStringLiteral("x"), QStringLiteral("danger"))};
+	if (kind == kPassword) {
+		c.insert(QStringLiteral("icon"), QStringLiteral("lock"));
+		c.insert(
+			QStringLiteral("input"),
+			QJsonObject{
+				{QStringLiteral("prompt"), prompt.value(QStringLiteral("prompt")).toString()},
+				{QStringLiteral("secret"), !prompt.value(QStringLiteral("echo")).toBool()},
+				{QStringLiteral("error"), prompt.value(QStringLiteral("error")).toString()},
+				{QStringLiteral("identity"), prompt.value(QStringLiteral("identity")).toString()},
+				{QStringLiteral("busy"), info.value(QStringLiteral("busy")).toBool()}});
+		actions << action(kAllow, QStringLiteral("授权"), QStringLiteral("lock-open"),
+						  QStringLiteral("primary"));
+	} else {
+		c.insert(QStringLiteral("icon"), QStringLiteral("shield"));
+		actions << action(kAllow, QStringLiteral("允许"), QStringLiteral("check"),
+						  QStringLiteral("primary"));
+	}
+	c.insert(QStringLiteral("actions"), actions);
+	return c;
+}
+
+QJsonObject IslandFeed::cardFor(int cid, const QString &kind, const QVariantMap &info,
+								qint64 updatedAt, bool input)
 {
 	if (kind != kPolkit && kind != kPassword && kind != kHome)
 		return {};
@@ -89,6 +137,11 @@ QJsonObject IslandFeed::cardFor(int cid, const QString &kind, const QVariantMap 
 				  {QStringLiteral("active"), true},
 				  {QStringLiteral("urgency"), high ? 3 : 2},
 				  {QStringLiteral("updatedAt"), updatedAt}};
+	if (input && kind != kHome) {
+		if (info.value(QStringLiteral("prompt")).toMap().value(QStringLiteral("high")).toBool())
+			c.insert(QStringLiteral("urgency"), 3);
+		return inputCard(c, kind, info);
+	}
 	QJsonArray actions{action(kDeny, QStringLiteral("拒绝"), QStringLiteral("x"), QStringLiteral("danger"))};
 	if (kind == kHome) {
 		c.insert(QStringLiteral("title"), QStringLiteral("写入主目录根"));
@@ -138,8 +191,8 @@ void IslandFeed::rebuild()
 		const QModelIndex i = m_cards->index(row);
 		const int cid = i.data(CardModel::CidRole).toInt();
 		const qint64 at = m_since.value(cid, now);
-		const QJsonObject c =
-			cardFor(cid, i.data(CardModel::KindRole).toString(), i.data(CardModel::InfoRole).toMap(), at);
+		const QJsonObject c = cardFor(cid, i.data(CardModel::KindRole).toString(),
+									  i.data(CardModel::InfoRole).toMap(), at, m_input);
 		if (c.isEmpty())
 			continue;
 		since.insert(cid, at);
@@ -173,6 +226,13 @@ IslandFeed::Outcome IslandFeed::activate(const QString &localId, const QString &
 	}
 	if (actionId != kAllow)
 		return Outcome::Ignored;
+	if (m_input) {
+		if (kind == kPassword)
+			return Outcome::Ignored; // the password comes with Answer
+		// a password the request still needs turns this card into an input card on the island
+		m_cards->act(cid, kind == kHome ? QStringLiteral("once") : kAllow);
+		return Outcome::Done;
+	}
 	// decided on the card as it is now, not as the island last saw it
 	if (!allowFromIsland(kind, m_cards->info(cid))) {
 		m_cards->reshow(cid);
@@ -183,6 +243,31 @@ IslandFeed::Outcome IslandFeed::activate(const QString &localId, const QString &
 		m_cards->reshow(cid); // no saved password: ArchGuard's own card asks for it
 		return Outcome::Opened;
 	}
+	return Outcome::Done;
+}
+
+void IslandFeed::setIslandInput(bool on)
+{
+	if (m_input == on)
+		return;
+	m_input = on;
+	rebuild();
+}
+
+IslandFeed::Outcome IslandFeed::answer(const QString &localId, const QString &text)
+{
+	const int cid = cidOf(localId);
+	if (!m_input || !cid || !m_cards->contains(cid) || m_cards->kind(cid) != kPassword)
+		return Outcome::Ignored;
+	const QVariantMap info = m_cards->info(cid);
+	if (info.value(QStringLiteral("busy")).toBool())
+		return Outcome::Ignored;
+	const QVariantMap prompt = info.value(QStringLiteral("prompt")).toMap();
+	// remember like the side card's switch, which is on by default
+	m_cards->act(cid, QStringLiteral("submit"),
+				 QVariantMap{{QStringLiteral("password"), text},
+							 {QStringLiteral("remember"),
+							  prompt.value(QStringLiteral("canRemember")).toBool()}});
 	return Outcome::Done;
 }
 
