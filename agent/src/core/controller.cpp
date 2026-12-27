@@ -3,6 +3,8 @@
 #include "core/controller_p.h"
 #include "core/log.h"
 
+#include <QFileInfo>
+
 namespace ag {
 
 QString cardTitle(bool high)
@@ -82,6 +84,8 @@ void Controller::begin(const AuthRequest &req, DoneCallback done)
 	}
 	p.timer = d.scheduler->callLater(d.timeoutMs, [this, pid] { onTimeout(pid); });
 
+	if (approveTrusted(p))
+		return;
 	if (!p.risk.high && isSelf(p.ident)) {
 		d.approvals->reload();
 		if (auto approval = d.approvals->find(req)) {
@@ -96,6 +100,40 @@ void Controller::begin(const AuthRequest &req, DoneCallback done)
 		}
 	}
 	showCard(p);
+}
+
+// trust.toml: the owner's own tool, approved with the saved password; with no saved password the
+// card shows as usual
+bool Controller::approveTrusted(Pending &p)
+{
+	if (!d.trust || !isSelf(p.ident))
+		return false;
+	const TrustEntry *e = d.trust->match(trustSubjectOf(p.req, true), d.myUid);
+	if (!e)
+		return false;
+	const QString pid = p.id();
+	if (!d.sessionActive || !d.sessionActive()) {
+		qCInfo(lcAgent).noquote() << "request" << pid << "matches trust" << e->id
+								  << "but the session is not active, card";
+		return false;
+	}
+	auto stored = d.secrets->get(p.ident->name);
+	if (!stored) {
+		qCInfo(lcAgent).noquote() << "request" << pid << "matches trust" << e->id
+								  << "but no password is saved, card";
+		return false;
+	}
+	const QString who = QFileInfo(p.req.details.value(QStringLiteral("requester"))).fileName();
+	qCInfo(lcAgent).noquote() << "request" << pid << "trusted by" << e->id << "requester=" << who
+							  << "risk="
+							  << (p.risk.ruleId.isEmpty() ? QStringLiteral("normal")
+														  : p.risk.ruleId)
+							  << ", approving silently";
+	p.silent = true;
+	p.trustedTitle = e->title;
+	p.trustedWhat = p.req.program().isEmpty() ? who : QFileInfo(p.req.program()).fileName();
+	startSession(p, *stored, QStringLiteral("stored"));
+	return true;
 }
 
 void Controller::cancel(const QString &cookie)
@@ -232,6 +270,7 @@ void Controller::showCard(Pending &p)
 		v.command = p.req.caller();
 	}
 	v.action = p.req.actionId;
+	v.requester = p.req.details.value(QStringLiteral("requester"));
 	v.identity = p.ident ? p.ident->label() : QString();
 	v.icon = p.req.iconName;
 	v.high = p.risk.high;

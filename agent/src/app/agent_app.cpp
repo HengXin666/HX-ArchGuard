@@ -56,6 +56,14 @@ int AgentApp::start()
 	if (!rules.userError.isEmpty())
 		qCWarning(lcAgent).noquote() << "user rules file ignored:" << rules.userError;
 	m_classifier = std::make_unique<RiskClassifier>(rules.rules);
+	const LoadedTrust trust = loadTrust(userTrustPath());
+	if (!trust.error.isEmpty())
+		qCCritical(lcAgent).noquote()
+			<< "built-in trust entries are broken, nothing is trusted:" << trust.error;
+	if (!trust.userError.isEmpty())
+		qCWarning(lcAgent).noquote() << "user trust file ignored:" << trust.userError;
+	m_trust = std::make_unique<TrustPolicy>(trust.entries);
+	qCInfo(lcAgent).noquote() << "trusting" << trust.entries.size() << "entries of trust.toml";
 	const QString cfg = defaultConfigDir();
 	m_approvals = std::make_unique<ApprovalStore>(
 		cfg + (m_opt.mock ? QStringLiteral("/approvals.mock.json") : QStringLiteral("/approvals.json")));
@@ -89,6 +97,13 @@ int AgentApp::start()
 	d.scheduler = m_scheduler.get();
 	d.sessionFactory = std::move(factory);
 	d.myUid = qint64(::getuid());
+	if (!m_opt.mock) {
+		d.trust = m_trust.get();
+		d.sessionActive = [this] { return sessionIsActiveLocal(m_session); };
+		d.trustedNotice = [](const QString &title, const QString &what) {
+			pushIslandNotice(QStringLiteral("已自动允许"), title, what);
+		};
+	}
 	m_ctl = std::make_unique<Controller>(std::move(d));
 	m_polkit->setController(m_ctl.get());
 
@@ -140,6 +155,10 @@ void AgentApp::startIsland()
 	if (!m_notices || !QSettings().value(QStringLiteral("island/handoff"), true).toBool())
 		return;
 	m_handoff = new IslandHandoff(this);
+	connect(m_handoff, &IslandHandoff::islandInputChanged, m_islandFeed,
+			&IslandFeed::setIslandInput);
+	connect(m_handoff, &IslandHandoff::islandInputChanged, m_cardNotices,
+			&CardNotices::setIslandInput);
 	m_handoff->start(m_island);
 	m_notices->setHandoff(m_handoff);
 }
@@ -194,6 +213,7 @@ int AgentApp::startPolkit()
 		qCCritical(lcAgent).noquote() << "cannot find the graphical session:" << error;
 		return 3;
 	}
+	m_session = sid;
 	m_listener = std::make_unique<PolkitListener>();
 	m_listener->setController(m_ctl.get());
 	if (!m_listener->registerForSession(sid, &error)) {

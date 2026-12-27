@@ -7,6 +7,8 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 - 服务名 `org.hx.Island1.Provider.archguard`, 对象 `/org/hx/Island1/Provider`, 接口 `org.hx.Island1.Provider`
 - `Cards() -> s`: JSON 数组, 一张侧边卡片一项, 本地 id `c<卡片号>`; 侧边卡片有任何变化时重算, JSON 真的变了才发 `Changed()`
 - `Activate(s cardId, s actionId)`: `allow` / `deny` / `open`; 其他动作忽略
+- `Answer(s cardId, h text)`: 岛卡片输入框提交的文字 (密码); 岛先把文字写进管道再关掉写端, 只把读端 fd 随调用传过来, agent 非阻塞读最多 4 KiB; 文字不出现在任何总线消息里 (会话总线上的 monitor 只看到一个 fd), 读完清零
+- 岛的 `org.hx.Island1.Features() -> as` 含 `input` 时进入输入模式 (下一节); 不含或岛不在时是下表的旧行为
 - 代码: `agent/src/core/island_feed.cpp` (卡片与动作, 只依赖 QtCore), `agent/src/sys/island_provider.cpp` (总线与调用方检查), `agent/src/app/agent_app.cpp` (`startIsland`)
 
 | 侧边卡片 | 岛上的卡片 | 岛上的动作 |
@@ -16,6 +18,23 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 | polkit, 只能用别的身份 (例如 root 密码) | 需要授权 | 拒绝, 去 ArchGuard 授权 (`open`) |
 | 密码卡片 (正在等密码) | 同上, 图标 lock | 拒绝, 输入密码 (`open`) |
 | 主目录 (enforce 拦下的新建) | 写入主目录根, urgency 2, 副标题 = 卡片上那句话 | 拒绝, 允许一次, 打开 |
+
+### 输入模式 (岛报 `input`)
+
+| 侧边卡片 | 岛上的卡片 | 岛上的动作 |
+|---|---|---|
+| polkit, 任何风险和身份 | title = polkit 的说明, subtitle = 发起程序 basename (高风险再加规则名), value = 命令行或 action id, urgency 2 / 高风险 3 | 拒绝, 允许 |
+| 密码卡片 (PAM 在等密码, 或 OTP 之类的第二问) | 同上, 图标 lock, 多一个 `input` 对象: `prompt`, `secret` (= 不回显), `error` (上次错了), `identity`, `busy` | 拒绝, 授权 (岛用 `Answer` 送输入框的文字) |
+| 主目录 | 同旧行为 | 拒绝, 允许一次, 打开 |
+
+- 岛上的「允许」: `CardModel::act(卡片号, "allow")`, 和侧边卡片的按钮一样; 有保存的密码就直接完成, 没有就同一张卡片变成密码卡片, 仍然停在岛上
+- `Answer`: 只对当前是密码卡片且不在验证中的卡片生效, 走 `CardModel::act(卡片号, "submit", {password, remember})`, `remember` 与侧边卡片的开关默认相同 (自己的身份记住, 别的身份从不保存)
+- 交接: 停在岛上的卡片变成密码卡片时不再标 keyboard, 浮动卡片不出现; 没停在岛上 (岛 300 ms 内没确认) 或岛走了, 照旧浮动并拿键盘焦点
+- 岛上仍没有「总是允许」, 高风险请求仍不会被记住
+
+### 自动批准的通知
+
+trust.toml 命中并且 PAM 通过后, agent 调岛的 `Push` 发一张 `kind=approval, urgency=1, ttlMs=2500` 的卡片 (标题「已自动允许」, subtitle = 条目标题, value = 程序 basename); urgency 1 的 approval 只在收起的岛上显示几秒, 不展开, 不抢焦点。岛不在时调用安静失败
 
 请求在任何地方结束 (侧边卡片, 托盘, 管理窗口, 超时, polkit 取消) 时侧边卡片被移除, 岛上的卡片随之消失
 
@@ -65,4 +84,5 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 - 什么都不做, 让主人在侧边卡片上点: 最强理由是零新增攻击面。否决: 主人要求在岛上处理, 侧边卡片在全屏应用时也容易错过
 - 复用岛现成的 `Push` + `Activated` 信号: 最强理由是不用实现接口。否决: Push 卡片不会随请求在别处结束而消失 (只有到期或被点), 结果靠广播信号 `Activated` 回来, agent 还得自己核对信号来源, 检查并不比现在少
 - 系统总线或单独的 Unix socket: 最强理由是 socket 可以用 `SO_PEERCRED` 精确核对。否决: 岛只发现会话总线上的 provider; 会话总线本身只对本用户开放, 同样能拿到 uid 和 pid
-- 在岛上直接输入密码: 否决, 密码不经过不受控的通道, 只在 ArchGuard 自己的卡片里输入
+- 密码只在 ArchGuard 自己的卡片里输入 (原先的做法): 最强理由是密码不离开 agent 进程。否决: 机主要求审批全在岛上完成, 岛就是为了这类交互; 改为管道 fd 传递, 文字不进总线消息, 调用方检查和 KWallet 已有的风险一样
+- 密码作为 `Answer` 的字符串参数: 最强理由是最简单。否决: 同一用户的 `dbus-monitor` 能看到会话总线上的消息内容, fd 只暴露一个描述符

@@ -20,6 +20,7 @@ struct Controller::Pending {
 	bool storePassword = false;
 	int attempts = 0;
 	bool silent = false;
+	QString trustedTitle, trustedWhat; // set when trust.toml approved it
 	bool finished = false;
 
 	QString id() const

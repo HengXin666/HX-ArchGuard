@@ -4,11 +4,16 @@
 #pragma once
 
 #include <QDBusContext>
+#include <QDBusUnixFileDescriptor>
 #include <QObject>
 
 namespace ag {
 
 class IslandFeed;
+
+// A few-second notice on the island (org.hx.Island1.Push, urgency 1, no card to answer); nothing
+// when no island runs
+void pushIslandNotice(const QString &title, const QString &subtitle, const QString &value);
 
 class IslandProvider : public QObject, protected QDBusContext {
 	Q_OBJECT
@@ -31,8 +36,11 @@ public slots:
 	Q_SCRIPTABLE void Activate(const QString &cardId, const QString &actionId);
 	// proposed contract addition (docs/island.md, 交接): the island reports the local ids it is displaying right now
 	Q_SCRIPTABLE void Presented(const QString &cardIdsJson);
+	// the island card's input field (contract: input): the text is read from the pipe fd, never
+	// sent on the bus
+	Q_SCRIPTABLE void Answer(const QString &cardId, const QDBusUnixFileDescriptor &text);
 
-signals:
+  signals:
 	Q_SCRIPTABLE void Changed();
 	// not on the bus: the island (caller checks passed) has read these ids / says it displays these ids
 	void served(const QStringList &ids);

@@ -7,5 +7,7 @@ namespace ag {
 
 // empty and *error when nothing fits
 QString findGraphicalSession(uint uid, QString *error);
+// logind: the session is local (not remote) and active (in the foreground on its seat)
+bool sessionIsActiveLocal(const QString &sid);
 
 } // namespace ag

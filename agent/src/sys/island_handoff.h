@@ -41,16 +41,26 @@ public:
 	{
 		return m_presentedMode;
 	}
+	bool islandInput() const
+	{
+		return m_input;
+	}
 	void onServed(const QStringList &ids);
 	void onPresented(const QStringList &ids);
 
-private:
+  signals:
+	// the island answers requests itself (Features() lists "input"); false when it goes away
+	void islandInputChanged(bool on);
+
+  private:
+	void setInput(bool on);
 	void ackFrom(const QStringList &ids);
 	void askFeatures();
 
 	bool m_providerUp = false;
 	bool m_islandUp = false;
 	bool m_presentedMode = false;
+	bool m_input = false;
 	QSet<QString> m_pending;
 	QStringList m_last; // the ids of the island's latest acknowledgement (an offer can land just after it)
 	QDBusServiceWatcher *m_watcher = nullptr;

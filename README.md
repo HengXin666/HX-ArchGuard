@@ -30,9 +30,15 @@ scripts/agent-shots.sh                         # 演示数据截图 (Xvfb, 隔�
 
 ### 灵动岛 (HX-Island)
 
-agent 默认在会话总线上提供 `org.hx.Island1.Provider.archguard`: 每个待处理请求在 HX-Island 上也有一张审批卡片 (岛自动展开, 高风险请求在每块屏打断), 点 允许 / 拒绝 等于点侧边卡片上的同名按钮, 走同一条代码路径。
-高风险请求, 只能用别的身份认证的请求和正在等密码的请求, 岛上只有「拒绝」和回到 ArchGuard 卡片的按钮, 岛永远不能批准它们, 也没有「总是允许」; 密码只在 ArchGuard 自己的卡片里输入。
+agent 默认在会话总线上提供 `org.hx.Island1.Provider.archguard`: 每个待处理请求在 HX-Island 上有一张审批卡片 (岛自动展开, 高风险请求在每块屏打断), 写着做什么, 谁发起, 命令行, 和 拒绝 / 允许。
+岛在 `Features()` 里报 `input` 时, 审批全在岛上完成: 任何请求 (高风险, 别的身份) 都能在岛上允许, 等于点侧边卡片的「允许」; 要密码时岛卡片里出一个密码框, 密码经管道 fd 交给 agent, 不进总线消息; 岛接手的卡片 ArchGuard 不再浮出自己的卡片, 岛不在时才浮动。岛上没有「总是允许」。
 只接受本用户, 持有 `org.hx.Island1` 且可执行文件是 `hx-island` 的调用方。
+
+### 信任自己的工具 (trust.toml)
+
+`agent/trust.toml` 列出机主自己的工具发起的请求, 命中时不出卡片: 用已保存的密码直接批准, 岛上闪 2.5 秒「已自动允许」, 日志记一行 `trusted by <条目>` (只有 action, 程序 basename 和命令行哈希)。没有保存的密码时照常出卡片。
+每条要同时满足: action, 发起进程 (pkexec 的父进程, D-Bus 调用方) 的规范路径, pkexec 时被执行程序的规范路径和逐个参数 (绝对路径参数必须是你自己的文件且路径上没有符号链接), 发起进程是你的 uid, 会话是本机的活动会话。`org.freedesktop.policykit.exec` 不能只写 action, `org.hx.archguard.*` 不能信任。
+默认条目: hx-pxy 客户端给自带的 Mihomo / hx-pxyd 做 `setcap` (两种参数), 以及这个 Mihomo 开 TUN 时的 resolve1 DNS 设置。自己改: `~/.config/hx-polkit-agent/trust.toml` 追加 `[[trust]]`, 或 `disable = ["条目id"]`, 重启 agent 生效; 文件写坏时整个被忽略, 内置条目照常。
 关掉: `~/.config/hx-archguard/hx-archguard-agent.conf` 写 `[island]` 和 `enabled=false`。设计与安全取舍见 [docs/island.md](docs/island.md)
 
 下面「工作方式」以后的内容描述 Python 版 hx-polkit-agent
@@ -159,6 +165,7 @@ hx-polkit-agent check
 - 通知按钮的样式由 Plasma 决定; 「总是允许」在高风险请求上不出现。
 - 静默批准仍要经过 PAM: 需要已保存的密码; 如果 PAM 配置了指纹等其他方式, 会退回卡片。
 - 保存密码意味着: 能以你身份运行代码的程序, 在 KWallet 解锁时也能读到它。这是「只输入一次」的代价。
+- trust.toml 防不了以你身份运行的恶意程序: 它可以伪造 `/tmp/.mount_HX-Pxy*` 下的发起程序, 或替换 `~/.local/share/hx-pxy-client/bin` 里的二进制再请求 setcap。能做到这些的程序本来就能读出保存的密码, 条目只把范围限定在那几条确切的命令上。
 
 ## 开发
 
