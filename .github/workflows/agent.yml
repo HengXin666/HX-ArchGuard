@@ -1,0 +1,40 @@
+name: agent
+
+on:
+  push:
+    branches: [main]
+    paths: [agent/**, data/**, .github/workflows/agent.yml]
+  pull_request:
+    paths: [agent/**, data/**, .github/workflows/agent.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # Arch matches the owner's machine, so the binary runs against the same Qt and polkit-qt6
+    container: archlinux:latest
+    steps:
+      - name: deps
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git cmake ninja dbus \
+            qt6-base qt6-declarative polkit-qt6 libsecret glib2 layer-shell-qt
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          cmake -S agent -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build -j "$(nproc)"
+      - name: test
+        run: QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+      - name: check
+        run: |
+          ldd build/hx-archguard-agent | grep -q LayerShellQt
+          pacman -Q qt6-base qt6-declarative polkit-qt6 layer-shell-qt | tee build/BUILT-AGAINST
+          sha256sum build/hx-archguard-agent | tee build/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hx-archguard-agent
+          path: |
+            build/hx-archguard-agent
+            build/BUILT-AGAINST
+            build/SHA256SUMS
+          retention-days: 30
