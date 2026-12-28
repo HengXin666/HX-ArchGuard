@@ -24,15 +24,23 @@ QJsonObject action(const QString &id, const QString &label, const QString &icon,
 			{QStringLiteral("style"), style}};
 }
 
-// "pacman · 需要授权才能运行 …": basename of the command's first word, then polkit's message
+// who asked, short: the app / agent name (core/requester), else its process name
+QString whoLabel(const QVariantMap &info)
+{
+	const QVariantMap who = info.value(QStringLiteral("who")).toMap();
+	const QString name = who.value(QStringLiteral("name")).toString();
+	return name.isEmpty() ? who.value(QStringLiteral("process")).toString() : name;
+}
+
+// "Claude Code · pacman · 需要授权才能运行 …": who asked, the command's program, polkit's message
 QString polkitSubtitle(const QVariantMap &info)
 {
-	const QString message = info.value(QStringLiteral("message")).toString();
 	const QString command = info.value(QStringLiteral("command")).toString();
-	const QString program = QFileInfo(command.section(u' ', 0, 0)).fileName();
-	if (program.isEmpty())
-		return message;
-	return message.isEmpty() ? program : program + QStringLiteral(" · ") + message;
+	QStringList parts{whoLabel(info), QFileInfo(command.section(u' ', 0, 0)).fileName(),
+					  info.value(QStringLiteral("message")).toString()};
+	parts.removeAll(QString());
+	parts.removeDuplicates();
+	return parts.join(QStringLiteral(" · "));
 }
 
 QString localId(int cid)
@@ -90,7 +98,9 @@ static QJsonObject inputCard(QJsonObject c, const QString &kind, const QVariantM
 	if (message.isEmpty())
 		message = prompt.value(QStringLiteral("message")).toString().simplified();
 	const QString command = info.value(QStringLiteral("command")).toString();
-	QString who = QFileInfo(info.value(QStringLiteral("requester")).toString()).fileName();
+	QString who = whoLabel(info);
+	if (who.isEmpty())
+		who = QFileInfo(info.value(QStringLiteral("requester")).toString()).fileName();
 	if (who.isEmpty())
 		who = QFileInfo(command.section(u' ', 0, 0)).fileName();
 	const QString risk = high ? info.value(QStringLiteral("riskTitle")).toString() : QString();
@@ -137,6 +147,11 @@ QJsonObject IslandFeed::cardFor(int cid, const QString &kind, const QVariantMap 
 				  {QStringLiteral("active"), true},
 				  {QStringLiteral("urgency"), high ? 3 : 2},
 				  {QStringLiteral("updatedAt"), updatedAt}};
+	// the app, process, ids and chain behind the request, already sanitized (core/requester); an island that
+	// does not know the field still names the requester in the subtitle
+	const QVariantMap who = info.value(QStringLiteral("who")).toMap();
+	if (!who.isEmpty())
+		c.insert(QStringLiteral("requester"), QJsonObject::fromVariantMap(who));
 	if (input && kind != kHome) {
 		if (info.value(QStringLiteral("prompt")).toMap().value(QStringLiteral("high")).toBool())
 			c.insert(QStringLiteral("urgency"), 3);

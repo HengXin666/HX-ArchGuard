@@ -1,6 +1,7 @@
 #include "core/home_guard.h"
 
 #include "core/log.h"
+#include "core/requester.h"
 
 namespace ag {
 
@@ -10,7 +11,8 @@ QString guardKey(const QString &exe, const QString &name)
 }
 
 HomeGuard::HomeGuard(GuardBackend *backend, CardModel *cards, QObject *parent)
-	: QObject(parent), m_backend(backend), m_cards(cards)
+	: QObject(parent), m_backend(backend), m_cards(cards),
+	  m_describe([](const HomeEvent &e) { return describeRequester(e.pid, {}, {}, e.exe, e.comm); })
 {
 	connect(m_backend, &GuardBackend::availableChanged, this, &HomeGuard::onAvailable);
 	connect(m_backend, &GuardBackend::event, this, &HomeGuard::handleEvent);
@@ -182,7 +184,8 @@ void HomeGuard::showCard(const HomeEvent &e)
 						   {QStringLiteral("prefix"), prefix},
 						   {QStringLiteral("temporary"), !prefix.isEmpty()},
 						   {QStringLiteral("count"), 1},
-						   {QStringLiteral("pid"), e.pid}};
+						   {QStringLiteral("pid"), e.pid},
+						   {QStringLiteral("who"), m_describe ? m_describe(e) : QVariantMap()}};
 	const int cid = m_cards->add(QStringLiteral("home"), info,
 								 [this](int cid, const QString &action, const QVariant &arg) {
 									 if (action != QLatin1String("dismiss"))

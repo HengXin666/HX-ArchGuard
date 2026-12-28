@@ -271,6 +271,7 @@ void Controller::showCard(Pending &p)
 	}
 	v.action = p.req.actionId;
 	v.requester = p.req.details.value(QStringLiteral("requester"));
+	v.who = p.req.who;
 	v.identity = p.ident ? p.ident->label() : QString();
 	v.icon = p.req.iconName;
 	v.high = p.risk.high;

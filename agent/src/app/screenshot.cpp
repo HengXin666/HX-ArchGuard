@@ -16,7 +16,7 @@ ScreenshotRunner::ScreenshotRunner(QQuickWindow *cards, QQuickWindow *manage, QO
 								   QObject *parent)
 	: QObject(parent), m_cards(cards), m_manage(manage), m_root(root), m_dir(std::move(dir))
 {
-	m_shots = QStringList{QStringLiteral("cards")} + pages();
+	m_shots = QStringList{QStringLiteral("cards")} + pages() + QStringList{QStringLiteral("chain")};
 }
 
 QStringList ScreenshotRunner::pages()
@@ -49,7 +49,7 @@ void ScreenshotRunner::next()
 void ScreenshotRunner::grab()
 {
 	const QString shot = m_shots.at(m_shot);
-	QQuickWindow *w = shot == QLatin1String("cards") ? m_cards : m_manage;
+	QQuickWindow *w = shot == QLatin1String("cards") || shot == QLatin1String("chain") ? m_cards : m_manage;
 	const QImage img = w->grabWindow();
 	const QString name = QStringLiteral("%1/%2-%3-%4.png")
 							 .arg(m_dir, m_themes.at(m_theme))

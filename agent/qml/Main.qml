@@ -10,9 +10,10 @@ QtObject {
     // screenshot runner: show one view in one theme
     function prepareShot(shot, theme) {
         app.themeMode = theme
-        if (shot === "cards") {
+        if (shot === "cards" || shot === "chain") {
             manageWindow.hide()
             cardWindow.forceVisible = true
+            cardWindow.expandChains = shot === "chain"
         } else {
             manageWindow.openPage(shot)
         }

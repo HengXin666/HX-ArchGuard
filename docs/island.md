@@ -13,7 +13,7 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 
 | 侧边卡片 | 岛上的卡片 | 岛上的动作 |
 |---|---|---|
-| polkit, 普通风险, 用自己的密码认证 | 需要授权, urgency 2, 副标题 = 程序 · polkit 的说明, value = 命令行 | 拒绝, 允许, 打开 |
+| polkit, 普通风险, 用自己的密码认证 | 需要授权, urgency 2, 副标题 = 发起者 · 程序 · polkit 的说明, value = 命令行 | 拒绝, 允许, 打开 |
 | polkit, 高风险 | 高风险操作需要授权, urgency 3 (每块屏打断) | 拒绝, 去 ArchGuard 授权 (`open`) |
 | polkit, 只能用别的身份 (例如 root 密码) | 需要授权 | 拒绝, 去 ArchGuard 授权 (`open`) |
 | 密码卡片 (正在等密码) | 同上, 图标 lock | 拒绝, 输入密码 (`open`) |
@@ -23,7 +23,7 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 
 | 侧边卡片 | 岛上的卡片 | 岛上的动作 |
 |---|---|---|
-| polkit, 任何风险和身份 | title = polkit 的说明, subtitle = 发起程序 basename (高风险再加规则名), value = 命令行或 action id, urgency 2 / 高风险 3 | 拒绝, 允许 |
+| polkit, 任何风险和身份 | title = polkit 的说明, subtitle = 发起者的名字, 没有时是进程名或发起程序 basename (高风险再加规则名), value = 命令行或 action id, urgency 2 / 高风险 3 | 拒绝, 允许 |
 | 密码卡片 (PAM 在等密码, 或 OTP 之类的第二问) | 同上, 图标 lock, 多一个 `input` 对象: `prompt`, `secret` (= 不回显), `error` (上次错了), `identity`, `busy` | 拒绝, 授权 (岛用 `Answer` 送输入框的文字) |
 | 主目录 | 同旧行为 | 拒绝, 允许一次, 打开 |
 
@@ -31,6 +31,10 @@ agent 在会话总线上实现 HX-Island 的 `org.hx.Island1.Provider` (契约�
 - `Answer`: 只对当前是密码卡片且不在验证中的卡片生效, 走 `CardModel::act(卡片号, "submit", {password, remember})`, `remember` 与侧边卡片的开关默认相同 (自己的身份记住, 别的身份从不保存)
 - 交接: 停在岛上的卡片变成密码卡片时不再标 keyboard, 浮动卡片不出现; 没停在岛上 (岛 300 ms 内没确认) 或岛走了, 照旧浮动并拿键盘焦点
 - 岛上仍没有「总是允许」, 高风险请求仍不会被记住
+
+### 发起者 (`requester`)
+
+每张岛卡片多一个可选对象 `requester`, 就是侧边卡片的 `who` (见 [agent.md](agent.md)「谁在要权限」), 已经清洗过: `name`, `icon` (file:// 图片), `kind` (app / terminal / agent / unit / ssh), `process`, `pid`, `id`, `unverified` + `trustNote`, `chain` (紧凑的一行), `nodes` (每节 `label`, `pid`, `cmd`, `cwd`)。不认识这个字段的岛照样能用: 副标题以发起者的名字开头 (「Claude Code · pacman · …」, 输入模式是名字本身)
 
 ### 自动批准的通知
 

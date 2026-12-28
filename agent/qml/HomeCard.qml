@@ -18,6 +18,7 @@ CardSurface {
     badgeTone: "warning"
     accent: true
 
+    RequesterHead { who: info.who || ({}) }
     Text {
         text: info.sentence || ""
         color: Theme.foreground
@@ -26,6 +27,7 @@ CardSurface {
         Layout.fillWidth: true
     }
     KeyValueRow { key: "程序"; value: card.known ? info.exe : (info.exe + " (路径未知)"); mono: true; Layout.fillWidth: true }
+    RequesterChain { who: info.who || ({}); expanded: Window.window ? Window.window.expandChains === true : false }
     Text {
         text: "这次调用已经失败 (EACCES)。「允许一次」只放行程序接下来的重试, 2 分钟内有效"
         color: Theme.textFaint

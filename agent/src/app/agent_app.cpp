@@ -86,6 +86,8 @@ int AgentApp::start()
 		m_backend = new DBusGuardBackend(this);
 	}
 	m_guard = new HomeGuard(m_backend, &m_cards, this);
+	if (m_opt.mock)
+		m_guard->setDescribe(mockWriter); // the mock pids are not real processes
 
 	ControllerDeps d;
 	d.classifier = m_classifier.get();

@@ -5,6 +5,7 @@
 #include <QMap>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <optional>
 
 namespace ag {
@@ -26,6 +27,7 @@ struct AuthRequest {
 	QString actionId, message, iconName, cookie;
 	QMap<QString, QString> details;
 	QList<Identity> identities;
+	QVariantMap who; // core/requester: display only, never part of a decision
 
 	QString program() const
 	{

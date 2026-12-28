@@ -6,6 +6,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -27,6 +28,7 @@ inline const QString kCancelled = QStringLiteral("cancelled");
 struct RequestView {
 	QString id, title, message, command, action, identity, icon, riskTitle, riskReason;
 	QString requester; // the asking process's executable, for the island card
+	QVariantMap who;   // core/requester: the app / agent / terminal behind the request, display only
 	bool high = false;
 	bool ownIdentity = false; // the user's own password authenticates it (a saved one may be used)
 	QStringList actions; // allow, deny[, always]

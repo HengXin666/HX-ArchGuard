@@ -5,10 +5,12 @@
 #include "core/log.h"
 #include "core/mock_guard.h"
 #include "core/polkit_cards.h"
+#include "core/requester.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QTimer>
+#include <QUrl>
 #include <unistd.h>
 
 namespace ag {
@@ -31,12 +33,84 @@ AuthRequest request(const QString &action, const QString &message, const QString
 	return r;
 }
 
+QString demoIcon(const QString &name)
+{
+	static AppIndex apps(AppDirs::fromEnvironment());
+	const QString f = apps.iconFile(name);
+	return f.isEmpty() ? QString() : QUrl::fromLocalFile(f).toString();
+}
+
+QVariantMap link(const QString &label, int pid, const QString &cmd, const QString &cwd = {})
+{
+	QVariantMap m{{QStringLiteral("label"), label}, {QStringLiteral("cmd"), cmd}};
+	if (pid)
+		m.insert(QStringLiteral("pid"), pid);
+	if (!cwd.isEmpty())
+		m.insert(QStringLiteral("cwd"), cwd);
+	return m;
+}
+
 quint64 minutesAgo(int m)
 {
 	return quint64(QDateTime::currentMSecsSinceEpoch() - qint64(m) * 60000) * 1000;
 }
 
 } // namespace
+
+QVariantMap mockWho(const QString &cookie)
+{
+	const QString code = QDir::homePath() + QStringLiteral("/Loli/code/hx-pxy");
+	if (cookie == QLatin1String("m1")) // an agent deep in a terminal: the long chain
+		return {{QStringLiteral("kind"), QStringLiteral("agent")},
+				{QStringLiteral("name"), QStringLiteral("hxoa")},
+				{QStringLiteral("process"), QStringLiteral("hxoa")},
+				{QStringLiteral("pid"), 48213},
+				{QStringLiteral("chain"), QStringLiteral("终端 Konsole › zsh › … › pkexec › setcap")},
+				{QStringLiteral("nodes"),
+				 QVariantList{link(QStringLiteral("终端 Konsole"), 2210, QStringLiteral("/usr/bin/konsole")),
+							  link(QStringLiteral("zsh"), 2236, QStringLiteral("/bin/zsh"), code),
+							  link(QStringLiteral("tmux: server"), 2301, QStringLiteral("tmux new -s agents")),
+							  link(QStringLiteral("zsh"), 2302, QStringLiteral("-zsh"), code),
+							  link(QStringLiteral("hxoa"), 48213, QStringLiteral("hxoa exec 'make install-caps'"), code),
+							  link(QStringLiteral("make"), 48240, QStringLiteral("make install-caps"), code),
+							  link(QStringLiteral("sh"), 48244, QStringLiteral("/bin/sh -c 'pkexec setcap …'"), code),
+							  link(QStringLiteral("pkexec"), 48245, QStringLiteral("pkexec /usr/bin/setcap …"), code),
+							  link(QStringLiteral("setcap"), 0, QStringLiteral("/usr/bin/setcap cap_net_admin+ep …"))}}};
+	if (cookie == QLatin1String("m2")) // a desktop app with a Chinese name
+		return {{QStringLiteral("kind"), QStringLiteral("app")},
+				{QStringLiteral("name"), QStringLiteral("系统设置")},
+				{QStringLiteral("icon"), demoIcon(QStringLiteral("hxag-demo-settings"))},
+				{QStringLiteral("process"), QStringLiteral("systemsettings")},
+				{QStringLiteral("pid"), 3120},
+				{QStringLiteral("id"), QStringLiteral("systemsettings")}};
+	if (cookie == QLatin1String("m3")) // an AppImage: the name is its own claim
+		return {{QStringLiteral("kind"), QStringLiteral("app")},
+				{QStringLiteral("name"), QStringLiteral("星火应用商店")},
+				{QStringLiteral("icon"), demoIcon(QStringLiteral("hxag-demo-store"))},
+				{QStringLiteral("process"), QStringLiteral("spark-store")},
+				{QStringLiteral("pid"), 5531},
+				{QStringLiteral("id"), QStringLiteral("spark-store_4.5.0_x86_64.AppImage")},
+				{QStringLiteral("unverified"), true},
+				{QStringLiteral("trustNote"), QStringLiteral("AppImage, 名字由它自己声明")},
+				{QStringLiteral("chain"), QStringLiteral("星火应用商店 › pkcon")},
+				{QStringLiteral("nodes"),
+				 QVariantList{link(QStringLiteral("星火应用商店"), 5531,
+								   QStringLiteral("/tmp/.mount_sparkQx81/usr/bin/spark-store")),
+							  link(QStringLiteral("pkcon"), 5590, QStringLiteral("pkcon install fcitx5-rime"))}}};
+	return {};
+}
+
+QVariantMap mockWriter(const HomeEvent &e)
+{
+	if (e.comm == QLatin1String("firefox"))
+		return {{QStringLiteral("kind"), QStringLiteral("app")},
+				{QStringLiteral("name"), QStringLiteral("Firefox 网络浏览器")},
+				{QStringLiteral("icon"), demoIcon(QStringLiteral("hxag-demo-browser"))},
+				{QStringLiteral("process"), e.comm},
+				{QStringLiteral("pid"), qint64(e.pid)},
+				{QStringLiteral("id"), QStringLiteral("firefox")}};
+	return {{QStringLiteral("process"), e.comm}, {QStringLiteral("pid"), qint64(e.pid)}};
+}
 
 void seedMockGuard(MockGuardBackend &g)
 {
@@ -84,8 +158,11 @@ void feedMock(Controller &ctl, PolkitCards &polkit, MockGuardBackend &guard, boo
 				QStringLiteral("m3")),
 	};
 	auto log = [](const QString &r) { qCInfo(lcAgent).noquote() << "mock result:" << r; };
+	QList<AuthRequest> withWho = reqs;
+	for (AuthRequest &r : withWho)
+		r.who = mockWho(r.cookie);
 	int delay = 0;
-	for (const AuthRequest &r : reqs) {
+	for (const AuthRequest &r : withWho) {
 		QTimer::singleShot(staggered ? (delay += 1200) : 0, &polkit, [&ctl, r, log] { ctl.begin(r, log); });
 	}
 	// the second request was allowed and now waits for its password

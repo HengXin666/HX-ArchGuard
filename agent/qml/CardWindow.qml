@@ -9,6 +9,7 @@ import HxUi
 Window {
     id: win
     property bool forceVisible: false
+    property bool expandChains: false // the "chain" screenshot: every card shows its process chain open, oldest on top
     readonly property int pad: Theme.space3
     readonly property int cardWidth: 392
     readonly property int maxHeight: Math.max(320, notices.maxHeight > 0 ? notices.maxHeight : Screen.desktopAvailableHeight * 0.85)
@@ -29,7 +30,7 @@ Window {
         boundsBehavior: Flickable.StopAtBounds
         clip: stack.implicitHeight > height
         // new cards arrive at the bottom: keep the newest in view
-        onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+        onContentHeightChanged: contentY = win.expandChains ? 0 : Math.max(0, contentHeight - height)
         // older cards scrolled out of view at the top: keep the bar showing so the stack reads as scrollable
         QQC.ScrollBar.vertical: ScrollBar {
             policy: flick.clip ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AsNeeded

@@ -10,4 +10,5 @@
 - 安装脚本必须保证: 新 agent 确认注册成功之前不 mask KDE agent; 任何失败都回滚。
 - 提交: `git -c user.name=Heng_Xin -c user.email=282000500@qq.com commit --no-verify`
 - 会话代理 `agent/` (C++20, Qt 6 QML): `src/core` 只依赖 QtCore, 不引入 Gui / Quick / polkit-qt6; 界面组件只用 HX-UI-Qt (`HxUi`), 颜色只用 `Theme` 令牌; 测试 `ctest` (QtTest) 与 `tests/test_agent_scripts.py`。
+- 卡片上的发起者 (`core/requester`, info 的 `who`) 只用于显示: trust / approvals / risk 不能读它, 新字符串进卡片前过 `displayText`, QML 里用 `Text.PlainText`。
 - 截图与手动试界面只用 `scripts/agent-shots.sh` 或 `--mock` 加隔离的 HOME / XDG 目录, 绝不在机主的真实会话或 `~/.config` 上跑。
