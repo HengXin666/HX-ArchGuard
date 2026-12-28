@@ -7,7 +7,6 @@
   <img alt="agent 0.2.0" src="https://img.shields.io/badge/agent-0.2.0-ffc857?style=flat-square&labelColor=0c0b16">
   <img alt="KDE Plasma 6 Wayland" src="https://img.shields.io/badge/KDE_Plasma_6-Wayland-1D99F3?style=flat-square&logo=kde&logoColor=white">
   <img alt="Qt 6 QML" src="https://img.shields.io/badge/Qt_6-QML-41CD52?style=flat-square&logo=qt&logoColor=white">
-  <img alt="Python 3" src="https://img.shields.io/badge/Python-3-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="BPF LSM" src="https://img.shields.io/badge/homed-BPF_LSM-58c4ff?style=flat-square&labelColor=0c0b16">
   <img alt="高风险自动批准 0 次" src="https://img.shields.io/badge/高风险自动批准-0_次-8b7bff?style=flat-square&labelColor=0c0b16">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-ffc857?style=flat-square&labelColor=0c0b16"></a>
