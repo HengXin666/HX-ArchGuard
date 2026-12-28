@@ -192,7 +192,7 @@ private slots:
 		const QString app = f.tool("wechat");
 		f.desktop("wechat", "Name=微信\nExec=" + app + "\n");
 		f.add({420, 50, "wechat", app, {app}});
-		QCOMPARE(f.describe(420).trust, Requester::Trust::User);
+		QVERIFY(f.describe(420).trust != Requester::Trust::Unverified); // System when CI runs as root
 		const Requester r = f.describe(420, "zh_CN", {}, {}, {}, {}, {f.bin + u'/'});
 		QCOMPARE(r.name, QStringLiteral("微信"));
 		QCOMPARE(r.trust, Requester::Trust::Unverified);
