@@ -15,6 +15,7 @@ CardSurface {
     badgeTone: "danger"
     accent: high
 
+    RequesterHead { who: info.who || ({}) }
     Text {
         text: info.message || ""
         color: Theme.foreground
@@ -25,6 +26,7 @@ CardSurface {
     KeyValueRow { visible: (info.command || "") !== ""; key: "命令"; value: info.command || ""; mono: true; wrap: true; Layout.fillWidth: true }
     KeyValueRow { key: "动作"; value: info.action || ""; mono: true; Layout.fillWidth: true }
     KeyValueRow { visible: (info.identity || "") !== ""; key: "身份"; value: info.identity || ""; Layout.fillWidth: true }
+    RequesterChain { who: info.who || ({}); expanded: Window.window ? Window.window.expandChains === true : false }
     Text {
         visible: card.high
         text: "高风险: " + (info.riskTitle || "") + ((info.riskReason || "") !== "" ? " · " + info.riskReason : "")

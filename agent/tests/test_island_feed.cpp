@@ -237,6 +237,46 @@ private slots:
 		QCOMPARE(feed.cardsJson(), QByteArray("[]"));
 	}
 
+	// who asked (core/requester) reaches the island as its own object and leads the subtitle for
+	// islands that do not read it
+	void requesterReachesTheIsland()
+	{
+		Env env(dir(), std::nullopt);
+		AuthRequest r = makeReq(kWifi, "/usr/bin/nmcli", "/usr/bin/nmcli dev wifi rescan", kUid, "w");
+		r.who = {{"kind", "terminal"},
+				 {"name", QStringLiteral("终端 Konsole")},
+				 {"process", "zsh"},
+				 {"pid", 4242},
+				 {"chain", QStringLiteral("终端 Konsole › zsh › nmcli")}};
+		env.begin(r);
+		QJsonObject c = env.cards().first().toObject();
+		QCOMPARE(c.value("subtitle").toString(), QStringLiteral("终端 Konsole · nmcli · msg ") + kWifi);
+		const QJsonObject who = c.value("requester").toObject();
+		QCOMPARE(who.value("name").toString(), QStringLiteral("终端 Konsole"));
+		QCOMPARE(who.value("pid").toInt(), 4242);
+		QCOMPARE(who.value("chain").toString(), QStringLiteral("终端 Konsole › zsh › nmcli"));
+		env.feed.setIslandInput(true);
+		c = env.cards().first().toObject();
+		QCOMPARE(c.value("subtitle").toString(), QStringLiteral("终端 Konsole"));
+		QCOMPARE(c.value("requester").toObject().value("process").toString(), QStringLiteral("zsh"));
+	}
+
+	void homeCardCarriesTheWriter()
+	{
+		MockGuardBackend b;
+		b.mode = "enforce";
+		CardModel cards;
+		HomeGuard g(&b, &cards);
+		g.setDescribe([](const HomeEvent &e) {
+			return QVariantMap{{"name", QStringLiteral("微信")}, {"process", e.comm}, {"pid", e.pid}};
+		});
+		IslandFeed feed(&cards);
+		b.attempt("/opt/wechat/wechat", "wechat", "mkdir", "xwechat_files");
+		const QJsonObject c = QJsonDocument::fromJson(feed.cardsJson()).array().first().toObject();
+		QCOMPARE(c.value("requester").toObject().value("name").toString(), QStringLiteral("微信"));
+		QCOMPARE(c.value("requester").toObject().value("process").toString(), QStringLiteral("wechat"));
+	}
+
 	// an island with "input": every request answered on the island, the password typed there,
 	// nothing raised
 	void inputIslandApprovesEverything()

@@ -24,6 +24,7 @@ CardSurface {
         field.text = ""
     }
 
+    RequesterHead { who: info.who || ({}) }
     Text {
         text: info.message || prompt.message || ""
         color: Theme.foreground

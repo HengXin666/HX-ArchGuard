@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "core/procinfo.h"
+#include "core/requester.h"
 
 #include <QPointer>
 #include <grp.h>
@@ -115,6 +116,8 @@ void PolkitListener::initiateAuthentication(const QString &actionId, const QStri
 	for (const QString &k : details.keys())
 		raw.insert(k, details.lookup(k));
 	req.details = enrichDetails(raw);
+	req.who = describeRequester(req.details.value(QStringLiteral("polkit.subject-pid")).toLongLong(),
+								req.program(), req.commandLine());
 	req.identities = toIdentities(identities);
 	if (!m_ctl) {
 		result->setError(QStringLiteral("agent not ready"));

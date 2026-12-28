@@ -12,6 +12,7 @@ QVariantMap requestInfo(const RequestView &v)
 			{QStringLiteral("command"), v.command},
 			{QStringLiteral("action"), v.action},
 			{QStringLiteral("requester"), v.requester},
+			{QStringLiteral("who"), v.who},
 			{QStringLiteral("identity"), v.identity},
 			{QStringLiteral("riskTitle"), v.riskTitle},
 			{QStringLiteral("riskReason"), v.riskReason},

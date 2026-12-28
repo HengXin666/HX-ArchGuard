@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
+#include <functional>
 
 namespace ag {
 
@@ -60,6 +61,12 @@ public:
 	Q_INVOKABLE void reshow(int cid);
 
 	void handleEvent(const HomeEvent &e);
+	// who wrote: core/requester on the event's pid by default, read when the card is made
+	using Describe = std::function<QVariantMap(const HomeEvent &e)>;
+	void setDescribe(Describe d)
+	{
+		m_describe = std::move(d);
+	}
 	int onceGrants() const
 	{
 		return int(m_once.size());
@@ -97,6 +104,7 @@ private:
 	QList<HomeEvent> m_events; // newest last
 	QHash<int, Card> m_open;	 // card id -> card
 	QHash<QString, Once> m_once; // exe \n name -> grant
+	Describe m_describe;
 };
 
 QString guardKey(const QString &exe, const QString &name);

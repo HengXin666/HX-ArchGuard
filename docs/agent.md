@@ -69,6 +69,23 @@ polkit-qt6 的 `cancelAuthentication()` 不带 cookie, 但 polkitd 发来的 `Ca
 
 管理窗口的「状态与设置」可以切换守卫模式; 切到拦截前有确认; `SetMode` 只改运行中的模式, 重启服务后回到 `homed.conf`
 
+## 谁在要权限
+
+每张 polkit 卡片, 密码卡片和主目录卡片的第一块是发起者 (`core/requester`, 卡片 info 的 `who`), 按这个顺序, 解析不出来的格子不显示:
+
+1. 名字和图标: 从发起进程往上找第一个「有主」的进程。桌面应用按 `/proc/<pid>/exe` 的规范路径对 `.desktop` 的 Exec / TryExec, 名字取 `Name[zh_CN]` (然后 `Name[zh]`, 只有地区名时取第一个 `Name[zh_*]`, 最后 `Name`); AppImage 看 `$APPIMAGE` 和 `/tmp/.mount_*` 里的 .desktop; Flatpak / Snap 看 cgroup; 终端里的 shell 显示成「终端 Konsole」; Claude Code, Codex, hxoa 等 CLI agent 按进程名 (node 跑的看脚本名); 都没有时用 systemd --user 单元的 Description, 或进程所在 `app-<id>.scope` 的应用
+2. 进程名和 pid (名字之外再显示, 包名记不住)
+3. desktop id, Flatpak / Snap id, AppImage 文件名或单元名, 小字
+4. 要做的事: polkit 的说明, 命令行 (pkexec 时是将以 root 运行的那条), action id
+5. 进程链「终端 Konsole › zsh › hxoa › pkexec › mkdir」, 超过 5 节时中间省略; 点开看每个进程的 pid, 命令行和工作目录
+
+- 链从发起进程往上读, 到 systemd --user, 桌面外壳 (plasmashell, kwin, krunner 等), 登录管理器或别的用户的进程为止; 别的用户的进程什么都不读
+- 只用于显示: trust.toml, 授权记忆, 风险分级都不读它; 名字来自发起者自己能写的文件和进程, 同一用户下的程序可以随便起名
+- 很容易伪造的标「未验证」并写原因: `/tmp/.mount_*` 或 `$APPIMAGE` 来的 AppImage, 程序在 /tmp, /var/tmp, /dev/shm, /run/user 或只在内存里, 程序文件已删除, 只按 cgroup 名推断的应用
+- 所有字符串在进卡片前清洗 (`displayText`): 控制字符写成 `\xNN`, 双向控制符和零宽字符写成 `<U+XXXX>`, 空白合并, 过长的中间省略; QML 里一律 `Text.PlainText`
+- 主目录卡片按事件的 pid 读; 写入被拒后进程往往已经退出 (例如 `mkdir`), 这时只有事件给的程序和进程名, 没有链; pid 已被别的程序复用 (exe 对不上) 时同样不读链
+- 截图: `scripts/agent-shots.sh` 的 `*-07-chain.png` 把每张卡片的进程链展开; 演示图标在 `agent/shots/share`
+
 ## 灵动岛
 
 待处理的侧边卡片同时出现在 HX-Island 上 (会话总线 `org.hx.Island1.Provider.archguard`, 默认开, `[island] enabled=false` 关掉); 岛上的允许 / 拒绝调用的就是侧边卡片按钮的 `CardModel::act`, 高风险, 别的身份和等密码的请求在岛上只能拒绝或打开 ArchGuard 的卡片。见 [island.md](island.md)
