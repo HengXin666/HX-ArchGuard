@@ -1,0 +1,178 @@
+{
+  "repo": "HengXin666/HX-ArchGuard",
+  "identity": {
+    "verb": "坐在关口小桌前逐张查授权请求, 普通的盖章放行, 高风险的单独搁一边",
+    "pose_key": "stamp-approval-requests-at-gate",
+    "motif": "grid",
+    "layout": "sticker",
+    "why": "审批与守卫: 背景是扫描网格, 靛紫是锁和盾的颜色; 头图不用整幅插画而是贴纸版式, 看板娘像关口检查员一样盖章, 和其他仓库的整幅头图拉开"
+  },
+  "palette": {
+    "bg": "#0c0b16",
+    "card": "#16152a",
+    "line": "#2b2948",
+    "fg": "#f0eeff",
+    "mute": "#a7a3c6",
+    "a1": "#8b7bff",
+    "a2": "#ffc857",
+    "a3": "#58c4ff"
+  },
+  "sticker": "docs/assets/art/sticker.png",
+  "hero": {
+    "layout": "sticker",
+    "motif": "grid",
+    "sticker": "docs/assets/art/hero-sticker.png",
+    "kicker": "POLKIT AGENT · HOME GUARD",
+    "title": "HX-ArchGuard",
+    "tagline": "系统授权不再弹出变暗挡全屏的模态框",
+    "slogan": "密码只输一次 · 高风险每次手点 · 主目录根有人看着",
+    "chips": [
+      "agent 0.2.0",
+      "Qt 6 · Python",
+      "BPF LSM"
+    ],
+    "seed": 9
+  },
+  "features": {
+    "label": "HX-ArchGuard 特性",
+    "cols": 3,
+    "items": [
+      {
+        "icon": "bell",
+        "title": "不弹模态框",
+        "sub": "侧边卡片 · 托盘 · 灵动岛",
+        "points": [
+          "不变暗, 不抢焦点, 不全局抓键盘",
+          "密码只输一次, 存进 Secret Service"
+        ]
+      },
+      {
+        "icon": "shield",
+        "title": "高风险永远手点",
+        "sub": "rules.toml",
+        "points": [
+          "装包, 分区, 账号, 家外的 root 文件操作",
+          "命中的请求不会被记住或自动批准"
+        ]
+      },
+      {
+        "icon": "folder",
+        "title": "主目录守卫",
+        "sub": "hx-archguard-homed · BPF LSM",
+        "points": [
+          "记录谁在主目录根新建文件或文件夹",
+          "按 程序 + 名字 配黑白名单后切 enforce"
+        ]
+      }
+    ]
+  },
+  "flow": {
+    "label": "HX-ArchGuard 数据流: polkitd, pkexec 与主目录守卫的请求进会话代理分级查记忆, 再交给侧边卡片, 灵动岛, 或经 PAM 批准",
+    "style": "hub",
+    "hub": {
+      "title": "hx-archguard-agent",
+      "sub": "rules.toml 分级 · 记忆 · trust.toml"
+    },
+    "nodes": [
+      {
+        "title": "polkitd",
+        "sub": "BeginAuthentication"
+      },
+      {
+        "title": "侧边卡片 · 托盘",
+        "sub": "layer-shell, 不抢焦点",
+        "out": true
+      },
+      {
+        "title": "pkexec · D-Bus 调用方",
+        "sub": "从 /proc 补全程序与命令行"
+      },
+      {
+        "title": "HX-Island",
+        "sub": "岛上允许, 密码走管道 fd",
+        "out": true
+      },
+      {
+        "title": "hx-archguard-homed",
+        "sub": "enforce 拦下的新建"
+      },
+      {
+        "title": "polkit-agent-helper-1",
+        "sub": "PAM, 密码取自 KWallet",
+        "out": true
+      }
+    ]
+  },
+  "terminal": {
+    "label": "hx-polkit-agent 的真实输出: classify 两条请求的分级, simulate examples/simulate.json 的五步决定, 以及 Python 测试 (容器里跑, 没有 PySide6 时 Qt 用例跳过)",
+    "title": "hx-polkit-agent · 不连 polkit 的分级与模拟",
+    "prompt": "$",
+    "columns": 1,
+    "blocks": [
+      {
+        "cmd": "hx-polkit-agent classify org.freedesktop.packagekit.package-install",
+        "out": [
+          "高风险 [pkg-packagekit] 软件包安装/卸载/升级 (PackageKit)"
+        ]
+      },
+      {
+        "cmd": "hx-polkit-agent classify org.freedesktop.policykit.exec --program /usr/bin/rm --cmdline \"/usr/bin/rm -rf /etc/demo\"",
+        "out": [
+          "高风险 [root-file-ops] 以 root 修改家目录之外的文件 — 家目录之外: /etc/demo"
+        ]
+      },
+      {
+        "cmd": "hx-polkit-agent simulate examples/simulate.json",
+        "out": [
+          "[1] 通知: 需要授权 | 按钮: 允许, 拒绝, 总是允许",
+          "[1] 密码卡片: 密码错误, 请重试",
+          "[1] org.freedesktop.NetworkManager.wifi.scan -> authorized",
+          "[2] org.freedesktop.NetworkManager.wifi.scan -> authorized (静默)",
+          "[3] 通知: ⚠ 高风险操作需要授权 | 按钮: 允许, 拒绝",
+          "[3] org.freedesktop.packagekit.package-install -> authorized",
+          "[4] 通知: ⚠ 高风险操作需要授权 | 按钮: 允许, 拒绝",
+          "[4] org.freedesktop.policykit.exec -> timeout",
+          "[5] 通知: 需要授权 | 按钮: 允许, 拒绝, 总是允许",
+          "[5] org.freedesktop.udisks2.filesystem-mount -> denied",
+          "记忆授权: 1 条; 已保存密码: 是"
+        ]
+      },
+      {
+        "cmd": "python3 -m pytest -q",
+        "out": [
+          "135 passed, 7 skipped in 3.97s"
+        ]
+      }
+    ]
+  },
+  "metrics_label": "HX-ArchGuard 的几个数 (README 工作方式与安装一节; 测试数为容器里 python3 -m pytest -q)",
+  "metrics": [
+    {
+      "value": "135 个",
+      "label": "Python 测试通过, 不要 polkit 和桌面"
+    },
+    {
+      "value": "5 分钟",
+      "label": "无人处理的请求自动取消"
+    },
+    {
+      "value": "3 次",
+      "label": "卡片密码错误后放弃本次请求"
+    },
+    {
+      "value": "60 秒 5 次",
+      "label": "崩溃就自动退回 KDE agent"
+    }
+  ],
+  "stats": {
+    "exclude": [
+      "docs/assets/*",
+      "docs/img/*",
+      "data/*.png"
+    ],
+    "labels": {
+      "title": "HX-ArchGuard 进展",
+      "chart": "净代码行 (折线) 与提交 (柱), 时间轴从第一次提交到今天"
+    }
+  }
+}
