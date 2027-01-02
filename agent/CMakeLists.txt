@@ -1,6 +1,6 @@
 # hx-archguard-agent: session agent for polkit approvals and home-guard cards (Qt 6 QML + HxUi)
 cmake_minimum_required(VERSION 3.21)
-project(hx-archguard-agent VERSION 0.3.0 LANGUAGES CXX)
+project(hx-archguard-agent VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
