@@ -86,9 +86,18 @@ CardSurface {
             onClicked: cards.act(card.cid, "cancel")
         }
         Button {
+            visible: !prompt.high
             text: "授权"
-            kind: prompt.high ? "danger" : "primary"
+            kind: "primary"
             size: "sm"
+            iconName: "lock-open"
+            loading: card.busy
+            enabled: !card.busy && field.text.length > 0
+            onClicked: card.submit()
+        }
+        RiskButton { // high risk: red-tinted fill so it stands out; same action
+            visible: prompt.high === true
+            text: "授权"
             iconName: "lock-open"
             loading: card.busy
             enabled: !card.busy && field.text.length > 0
