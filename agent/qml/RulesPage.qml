@@ -31,9 +31,9 @@ Page {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.space2
-            TextField { id: exe; placeholderText: "/usr/bin/程序 或 *"; iconName: "terminal"; Layout.fillWidth: true; Accessible.name: "程序" }
-            TextField { id: pattern; placeholderText: "名字, 前缀* 或 *"; iconName: "folder"; implicitWidth: 220; Accessible.name: "名字模式" }
-            SegmentedControl { id: decision; size: "sm"; model: ["允许", "拒绝"]; onActivated: i => currentIndex = i }
+            TextField { id: exe; placeholderText: "/usr/bin/程序 或 *"; iconName: "terminal"; Layout.fillWidth: true; Accessible.name: "程序"; onAccepted: pattern.forceActiveFocus() }
+            TextField { id: pattern; placeholderText: "名字, 前缀* 或 *"; iconName: "folder"; implicitWidth: 220; Accessible.name: "名字模式"; onAccepted: decision.forceActiveFocus() }
+            SegmentedControl { id: decision; size: "sm"; model: ["允许", "拒绝"]; Accessible.name: "决定"; onActivated: i => currentIndex = i }
             Button {
                 text: "添加"; iconName: "plus"; kind: "primary"; size: "sm"
                 enabled: exe.text.length > 0 && pattern.text.length > 0
@@ -51,18 +51,21 @@ Page {
         currentIndex: page.decisionFilter
         onActivated: i => page.decisionFilter = i
     }
-    DataTable {
+    // the table builds a few frames after the page is up (PageHost switch first, rows next)
+    Staged {
+        stage: 1
         visible: guard.available
-        Layout.fillWidth: true
         Layout.fillHeight: true
-        rows: page.shown
-        columns: [
-            { key: "exe", title: "程序", flex: 3, mono: true },
-            { key: "pattern", title: "名字模式", flex: 2, mono: true },
-            { key: "decisionText", title: "决定", width: 80, badge: (v, r) => r.decision === "allow" ? "success" : "danger" },
-            { key: "id", title: "ID", width: 90, mono: true },
-            { key: "remove", icon: "trash-2", tip: "删除规则", width: 44 }
-        ]
-        onCellAction: (row, key, data) => guard.removeRule(data.id)
+        DataTable {
+            rows: page.shown
+            columns: [
+                { key: "exe", title: "程序", flex: 3, mono: true },
+                { key: "pattern", title: "名字模式", flex: 2, mono: true },
+                { key: "decisionText", title: "决定", width: 80, badge: (v, r) => r.decision === "allow" ? "success" : "danger" },
+                { key: "id", title: "ID", width: 90, mono: true },
+                { key: "remove", icon: "trash-2", tip: "删除规则", width: 44 }
+            ]
+            onCellAction: (row, key, data) => guard.removeRule(data.id)
+        }
     }
 }

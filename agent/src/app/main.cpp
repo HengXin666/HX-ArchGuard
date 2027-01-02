@@ -98,6 +98,8 @@ int main(int argc, char *argv[])
 
 	QQuickStyle::setStyle(QStringLiteral("Basic"));
 	hxui::init(app);
+	// before the first window: the manage window's sidebar vibrancy (frosted / liquid glass) needs an alpha channel
+	hxui::prepareTranslucency();
 	quitOnSignals(app);
 
 	ag::AgentOptions o;

@@ -25,19 +25,22 @@ Page {
         title: "没有事件"
         text: "程序在主目录根新建文件或文件夹时会记在这里"
     }
-    DataTable {
+    // the table builds a few frames after the page is up (PageHost switch first, rows next)
+    Staged {
+        stage: 1
         visible: guard.available && page.shown.length > 0
-        Layout.fillWidth: true
         Layout.fillHeight: true
-        rows: page.shown
-        columns: [
-            { key: "time", title: "时间", width: 130, mono: true },
-            { key: "program", title: "程序", width: 140 },
-            { key: "name", title: "名字", flex: 2, mono: true },
-            { key: "op", title: "类型", width: 90 },
-            { key: "verdictText", title: "结果", width: 100,
-              badge: (v, r) => r.verdict === "allowed" ? "success" : r.verdict === "denied" ? "danger" : "warning" },
-            { key: "exe", title: "路径", flex: 2, mono: true }
-        ]
+        DataTable {
+            rows: page.shown
+            columns: [
+                { key: "time", title: "时间", width: 130, mono: true },
+                { key: "program", title: "程序", width: 140 },
+                { key: "name", title: "名字", flex: 2, mono: true },
+                { key: "op", title: "类型", width: 90 },
+                { key: "verdictText", title: "结果", width: 100,
+                  badge: (v, r) => r.verdict === "allowed" ? "success" : r.verdict === "denied" ? "danger" : "warning" },
+                { key: "exe", title: "路径", flex: 2, mono: true }
+            ]
+        }
     }
 }

@@ -1,4 +1,5 @@
-// One card of the stack: picks the body for its kind and keeps it while the card's data changes
+// One card of the stack: picks the body for its kind and keeps it while the card's data changes. Arrives like HX-UI-Qt's
+// NoticeCard (fade + a short drop into place) on Theme's spring tokens; reduced motion lands at once, idle costs nothing
 import QtQuick
 import QtQuick.Layouts
 import HxUi
@@ -15,7 +16,11 @@ Item {
     implicitHeight: loader.item ? loader.item.implicitHeight : 0
     visible: !hidden && !parked
     opacity: visible ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
+    SpringBehavior on opacity { preset: Theme.springSmooth }
+    transform: Translate {
+        y: frame.visible ? 0 : -Theme.space2
+        SpringBehavior on y { preset: Theme.springSnappy }
+    }
 
     Loader {
         id: loader
