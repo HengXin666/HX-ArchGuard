@@ -17,7 +17,6 @@ Page {
         SettingRow {
             iconName: "shield-check"
             title: app.polkitStatus !== "" ? app.polkitStatus : "未注册"
-            text: app.mock ? "演示模式: 不连 polkit" : ""
             StatusLine {
                 text: app.mock ? "演示" : (app.polkitStatus !== "" ? "已注册" : "未注册")
                 iconName: "circle-dot"

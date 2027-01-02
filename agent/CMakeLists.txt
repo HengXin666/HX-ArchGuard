@@ -55,11 +55,10 @@ pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 
 # HX-UI-Qt is the only component source; local checkout: -DFETCHCONTENT_SOURCE_DIR_HXUIQT=/path/to/HX-UI-Qt
 include(FetchContent)
-# TODO(pin): feat/modern-ui (HX-UI-Qt #60, release 0.25.0) until its tag exists; bump to the tag before merge
 FetchContent_Declare(HxUiQt
 	GIT_REPOSITORY https://github.com/HengXin666/HX-UI-Qt.git
-	GIT_TAG        f9fa25518d250596bcd6c1f93836908fa0960f3a
-	GIT_SHALLOW    FALSE)
+	GIT_TAG        v0.25.0
+	GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
 qt_add_executable(hx-archguard-agent
