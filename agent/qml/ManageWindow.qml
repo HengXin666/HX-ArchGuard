@@ -57,7 +57,7 @@ AppWindow {
     ]
 
     sidebar: Sidebar {
-        appName: "HX ArchGuard"
+        appName: "ArchGuard"
         appVersion: app.version ? "v" + app.version : ""
         appIcon: "qrc:/hx-archguard/hx-archguard.png"
         paletteIcon: "search"
