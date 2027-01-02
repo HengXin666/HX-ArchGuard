@@ -107,7 +107,16 @@ scripts/agent-install.sh              # 装到 ~/.local/lib/hx-archguard
 scripts/agent-install.sh --system     # 装到 /usr/lib/hx-archguard (sudo)
 ```
 
-不在本机编译时, 用 CI (`.github/workflows/agent.yml`, Arch 容器编译并跑 ctest) 的产物:
+不在本机编译时, 用 CI (`.github/workflows/agent.yml`, Arch 容器编译并跑 ctest) 的产物. 发版: 改 `agent/CMakeLists.txt` 的 `project(VERSION)` 并写 `CHANGELOG.md`, 合并后推 `agent-v<版本>` 标签, 工作流把二进制, `BUILT-AGAINST` 与 `SHA256SUMS` 发到该 Release:
+
+```bash
+gh release download agent-v0.4.0 -R HengXin666/HX-ArchGuard -D /tmp/hxag-ci
+(cd /tmp/hxag-ci && sha256sum -c SHA256SUMS)
+chmod +x /tmp/hxag-ci/hx-archguard-agent
+HX_SKIP_BUILD=1 HX_AGENT_BIN=/tmp/hxag-ci/hx-archguard-agent scripts/agent-install.sh
+```
+
+或者某次运行的产物:
 
 ```bash
 gh run download -R HengXin666/HX-ArchGuard -n hx-archguard-agent -D /tmp/hxag-ci

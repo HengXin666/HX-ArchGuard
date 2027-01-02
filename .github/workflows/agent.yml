@@ -1,12 +1,20 @@
+# Arch-container build of the session agent (agent/): ctest, shots, the binary as an artifact. An agent-v<version> tag
+# (version = project(VERSION) in agent/CMakeLists.txt) also publishes a Release with the binary, BUILT-AGAINST and
+# SHA256SUMS, which scripts/agent-install.sh installs with HX_SKIP_BUILD=1 HX_AGENT_BIN=... (docs/agent.md)
 name: agent
 
 on:
   push:
     branches: [main]
     paths: [agent/**, data/**, .github/workflows/agent.yml]
+    # paths are not checked for tag pushes
+    tags: ["agent-v*"]
   pull_request:
     paths: [agent/**, data/**, .github/workflows/agent.yml]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -19,6 +27,13 @@ jobs:
           pacman -Syu --noconfirm --needed base-devel git cmake ninja dbus \
             qt6-base qt6-declarative qt6-shadertools polkit-qt6 libsecret glib2 layer-shell-qt kwindowsystem
       - uses: actions/checkout@v4
+      - name: version
+        run: |
+          VERSION="$(sed -nE 's/^project\(hx-archguard-agent VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' agent/CMakeLists.txt)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#agent-v}" != "${VERSION}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match agent/CMakeLists.txt ${VERSION}"; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_ENV}"
       - name: build
         run: |
           cmake -S agent -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -28,6 +43,7 @@ jobs:
       - name: check
         run: |
           ldd build/hx-archguard-agent | grep -q LayerShellQt
+          QT_QPA_PLATFORM=offscreen build/hx-archguard-agent --version | tee /dev/stderr | grep -qF "${VERSION}"
           pacman -Q qt6-base qt6-declarative polkit-qt6 layer-shell-qt | tee build/BUILT-AGAINST
           sha256sum build/hx-archguard-agent | tee build/SHA256SUMS
       # demo-data screenshots of the cards and every manage page, dark + light, offscreen (no X11, no session bus,
@@ -55,3 +71,15 @@ jobs:
             build/BUILT-AGAINST
             build/SHA256SUMS
           retention-days: 30
+      - name: Publish release agent-v${{ env.VERSION }}
+        if: startsWith(github.ref, 'refs/tags/agent-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: agent-v${{ env.VERSION }}
+          name: hx-archguard-agent ${{ env.VERSION }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            build/hx-archguard-agent
+            build/BUILT-AGAINST
+            build/SHA256SUMS
