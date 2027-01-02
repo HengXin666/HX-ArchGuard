@@ -19,6 +19,14 @@ QtObject {
         }
     }
 
+    // the window material (Materials: flat / frosted / liquid) survives a restart; screenshots always wear the default
+    Component.onCompleted: {
+        if (app.screenshotMode)
+            Theme.engine.applyPreset("HX")
+        else
+            Theme.engine.persistent = true
+    }
+
     property Binding themeBinding: Binding { target: Theme; property: "mode"; value: app.themeMode }
     property Binding motionBinding: Binding {
         target: Theme; property: "reducedMotion"; value: true; when: app.reducedMotion

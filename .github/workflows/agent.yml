@@ -17,7 +17,7 @@ jobs:
       - name: deps
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja dbus \
-            qt6-base qt6-declarative polkit-qt6 libsecret glib2 layer-shell-qt
+            qt6-base qt6-declarative qt6-shadertools polkit-qt6 libsecret glib2 layer-shell-qt kwindowsystem
       - uses: actions/checkout@v4
       - name: build
         run: |
@@ -30,6 +30,23 @@ jobs:
           ldd build/hx-archguard-agent | grep -q LayerShellQt
           pacman -Q qt6-base qt6-declarative polkit-qt6 layer-shell-qt | tee build/BUILT-AGAINST
           sha256sum build/hx-archguard-agent | tee build/SHA256SUMS
+      # demo-data screenshots of the cards and every manage page, dark + light, offscreen (no X11, no session bus,
+      # HOME / XDG all in a temp dir); software scene graph, reduced motion so every shot lands on its end state
+      - name: shots
+        run: |
+          pacman -S --noconfirm --needed noto-fonts noto-fonts-cjk
+          S="$(mktemp -d)"; mkdir -p "$S"/{home,config,data,state,cache,run}; chmod 700 "$S/run"
+          env -i PATH="$PATH" LANG=zh_CN.UTF-8 HOME="$S/home" XDG_CONFIG_HOME="$S/config" XDG_DATA_HOME="$S/data" \
+            XDG_STATE_HOME="$S/state" XDG_CACHE_HOME="$S/cache" XDG_RUNTIME_DIR="$S/run" \
+            XDG_DATA_DIRS="$PWD/agent/shots/share:/usr/share" DBUS_SESSION_BUS_ADDRESS="unix:path=$S/run/no-bus" \
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic HXUI_REDUCED_MOTION=1 \
+            timeout 180 build/hx-archguard-agent --mock --no-notice --screenshot-dir build/shots
+          ls build/shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-shots
+          path: build/shots/*.png
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: hx-archguard-agent

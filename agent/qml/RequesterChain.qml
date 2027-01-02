@@ -1,8 +1,9 @@
 // The process chain behind a request, topmost first: 「终端 Konsole › zsh › hxoa › mkdir」. Click to see every
 // process with its pid, command line and working directory. Hidden when there is no chain (one process, or the
-// writer already exited). Plain text throughout.
+// writer already exited). Plain text throughout. The fold is keyboard-operable (Tab, Space / Enter).
 //   RequesterChain { who: info.who || ({}) }
 import QtQuick
+import QtQuick.Controls.Basic as B
 import QtQuick.Layouts
 import HxUi
 
@@ -15,23 +16,37 @@ ColumnLayout {
     spacing: Theme.space1
     Layout.fillWidth: true
 
-    RowLayout {
-        spacing: Theme.space1
+    // the fold: a button (Tab focus, Space / Enter, focus ring), not only a tap target
+    B.AbstractButton {
+        id: fold
         Layout.fillWidth: true
-        Icon { name: root.expanded ? "chevron-down" : "chevron-right"; size: 14; color: Theme.mutedForeground }
-        Text {
-            text: root.who.chain || ""
-            textFormat: Text.PlainText
-            color: Theme.mutedForeground
-            font.pixelSize: Theme.fontSmall
-            elide: Text.ElideMiddle
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-        }
-        TapHandler { onTapped: root.expanded = !root.expanded }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        implicitHeight: foldRow.implicitHeight + 2
+        focusPolicy: Qt.StrongFocus
+        hoverEnabled: true
         Accessible.role: Accessible.Button
         Accessible.name: (root.expanded ? "收起进程链 " : "展开进程链 ") + (root.who.chain || "")
+        onClicked: root.expanded = !root.expanded
+        Keys.onReturnPressed: root.expanded = !root.expanded
+        Keys.onEnterPressed: root.expanded = !root.expanded
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        contentItem: Item {}
+        background: Item {}
+        RowLayout {
+            id: foldRow
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: Theme.space1
+            Icon { name: root.expanded ? "chevron-down" : "chevron-right"; size: 14; color: fold.hovered ? Theme.foreground : Theme.mutedForeground }
+            Text {
+                text: root.who.chain || ""
+                textFormat: Text.PlainText
+                color: fold.hovered ? Theme.foreground : Theme.mutedForeground
+                font.pixelSize: Theme.fontSmall
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+            }
+        }
+        FocusRing { shown: fold.visualFocus; radius: Theme.radiusSm }
     }
     Repeater {
         model: root.expanded ? root.nodes : []

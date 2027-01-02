@@ -24,20 +24,23 @@ Page {
         title: "还没有记忆的授权"
         text: "在卡片上点「总是允许」后会出现在这里"
     }
-    DataTable {
+    // the table builds a few frames after the page is up (PageHost switch first, rows next)
+    Staged {
+        stage: 1
         visible: app.approvals.length > 0
-        Layout.fillWidth: true
         Layout.fillHeight: true
-        rows: app.approvals
-        columns: [
-            { key: "action", title: "动作", flex: 2, mono: true },
-            { key: "program", title: "程序 / 发起者", flex: 2, mono: true },
-            { key: "cmd", title: "命令行#", width: 120, mono: true },
-            { key: "uses", title: "次数", width: 76, align: "right" },
-            { key: "lastUsed", title: "上次使用", width: 140 },
-            { key: "revoke", icon: "trash-2", tip: "撤销", width: 44 }
-        ]
-        onCellAction: (row, key, data) => app.revokeApproval(data.id)
+        DataTable {
+            rows: app.approvals
+            columns: [
+                { key: "action", title: "动作", flex: 2, mono: true },
+                { key: "program", title: "程序 / 发起者", flex: 2, mono: true },
+                { key: "cmd", title: "命令行#", width: 120, mono: true },
+                { key: "uses", title: "次数", width: 76, align: "right" },
+                { key: "lastUsed", title: "上次使用", width: 140 },
+                { key: "revoke", icon: "trash-2", tip: "撤销", width: 44 }
+            ]
+            onCellAction: (row, key, data) => app.revokeApproval(data.id)
+        }
     }
     ConfirmDialog {
         id: confirm

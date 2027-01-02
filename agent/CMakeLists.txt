@@ -1,6 +1,6 @@
 # hx-archguard-agent: session agent for polkit approvals and home-guard cards (Qt 6 QML + HxUi)
 cmake_minimum_required(VERSION 3.21)
-project(hx-archguard-agent VERSION 0.2.0 LANGUAGES CXX)
+project(hx-archguard-agent VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,7 +57,7 @@ pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 include(FetchContent)
 FetchContent_Declare(HxUiQt
 	GIT_REPOSITORY https://github.com/HengXin666/HX-UI-Qt.git
-	GIT_TAG        v0.6.0
+	GIT_TAG        v0.25.0
 	GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 
@@ -85,6 +85,7 @@ foreach(f ${HXAG_QML})
 	get_filename_component(n ${f} NAME)
 	set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qml/Materials.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 # IMPORT_PATH lets qmllint and qmlcachegen resolve HxUi from the HX-UI-Qt build tree
 qt_add_qml_module(hx-archguard-agent URI ArchGuard VERSION 1.0 QML_FILES ${HXAG_QML}
 	IMPORT_PATH ${hxuiqt_BINARY_DIR}/qml)

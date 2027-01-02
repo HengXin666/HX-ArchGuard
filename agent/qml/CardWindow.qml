@@ -1,6 +1,9 @@
 // The side card stack: sized to its cards. HX-UI-Qt's NoticeHost (`notices`) places it in the top-right corner of the
 // screen the user works on, below the panel, and shows it while a card is not parked on HX-Island. The oldest card
-// keeps the corner and newer ones join below, so nothing moves under the pointer when a card arrives
+// keeps the corner and newer ones join below, so nothing moves under the pointer when a card arrives. It mirrors
+// HX-UI-Qt's NoticeWindow / NoticeStack (same padding, smooth wheel, newest in view) but draws from CardModel, not from
+// the host's ledger: the cards' contents (commands, identities, the password prompt) never go into the ledger the
+// island reads
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as QQC
@@ -28,7 +31,9 @@ Window {
         contentWidth: width
         contentHeight: stack.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
+        HxSmoothScroll.duration: Theme.durBase // smooth wheel, 1:1 touchpad
         clip: stack.implicitHeight > height
+        interactive: clip
         // new cards arrive at the bottom: keep the newest in view
         onContentHeightChanged: contentY = win.expandChains ? 0 : Math.max(0, contentHeight - height)
         // older cards scrolled out of view at the top: keep the bar showing so the stack reads as scrollable
