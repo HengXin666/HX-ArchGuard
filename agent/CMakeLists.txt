@@ -57,7 +57,7 @@ pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
 include(FetchContent)
 FetchContent_Declare(HxUiQt
 	GIT_REPOSITORY https://github.com/HengXin666/HX-UI-Qt.git
-	GIT_TAG        v0.25.0
+	GIT_TAG        v0.26.0
 	GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(HxUiQt)
 

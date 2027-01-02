@@ -56,10 +56,16 @@ CardSurface {
             onClicked: cards.act(card.cid, "always")
         }
         Button {
-            id: allow
+            visible: !card.high
             text: "允许"
-            kind: card.high ? "danger" : "primary"
+            kind: "primary"
             size: "sm"
+            iconName: "check"
+            onClicked: cards.act(card.cid, "allow")
+        }
+        RiskButton { // high risk: red-tinted fill so it stands out; same action
+            visible: card.high
+            text: "允许"
             iconName: "check"
             onClicked: cards.act(card.cid, "allow")
         }
