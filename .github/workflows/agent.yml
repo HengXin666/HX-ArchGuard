@@ -45,7 +45,7 @@ jobs:
           ldd build/hx-archguard-agent | grep -q LayerShellQt
           QT_QPA_PLATFORM=offscreen build/hx-archguard-agent --version | tee /dev/stderr | grep -qF "${VERSION}"
           pacman -Q qt6-base qt6-declarative polkit-qt6 layer-shell-qt | tee build/BUILT-AGAINST
-          sha256sum build/hx-archguard-agent | tee build/SHA256SUMS
+          (cd build && sha256sum hx-archguard-agent | tee SHA256SUMS)
       # demo-data screenshots of the cards and every manage page, dark + light, offscreen (no X11, no session bus,
       # HOME / XDG all in a temp dir); software scene graph, reduced motion so every shot lands on its end state
       - name: shots
